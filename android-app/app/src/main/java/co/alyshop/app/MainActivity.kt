@@ -358,6 +358,7 @@ class MainActivity : AppCompatActivity() {
                 .setDefaultColorSchemeParams(colors)
                 .setShowTitle(true)
                 .build()
+            customTabsIntent.intent.addFlags(Intent.FLAG_ACTIVITY_NO_HISTORY)
             customTabsIntent.launchUrl(this, uri)
         } catch (_: Exception) {
             openExternalUri(uri)

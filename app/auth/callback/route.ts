@@ -19,18 +19,28 @@ export async function GET(request: Request) {
     if (app === "android") {
       const failDeepLink = `alyshop://auth/callback?error=${encodeURIComponent(oauthError)}&next=${encodeURIComponent(nextPath)}`;
       return new NextResponse(buildAndroidRedirectHtml(failDeepLink, true), {
-        headers: { "Content-Type": "text/html; charset=utf-8" },
+        status: 302,
+        headers: {
+          Location: failDeepLink,
+          "Content-Type": "text/html; charset=utf-8",
+          "Cache-Control": "no-store",
+        },
       });
     }
     return NextResponse.redirect(`${origin}/mi-cuenta?auth_error=1`);
   }
 
-  // En la APK Android, Chrome Custom Tab recibe el code y lo entrega de vuelta al WebView,
-  // donde se encuentra la cookie PKCE code_verifier para completar la sesión.
+  // En la APK Android, Chrome Custom Tab recibe el code y responde 302 hacia alyshop://
+  // para regresar automáticamente al WebView donde vive la cookie PKCE code_verifier.
   if (app === "android" && code) {
     const deepLink = `alyshop://auth/callback?code=${encodeURIComponent(code)}&next=${encodeURIComponent(nextPath)}`;
     return new NextResponse(buildAndroidRedirectHtml(deepLink, false), {
-      headers: { "Content-Type": "text/html; charset=utf-8" },
+      status: 302,
+      headers: {
+        Location: deepLink,
+        "Content-Type": "text/html; charset=utf-8",
+        "Cache-Control": "no-store",
+      },
     });
   }
 

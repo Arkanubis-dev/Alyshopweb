@@ -12,8 +12,10 @@ declare global {
 
 export function isAlyshopAndroidApp(): boolean {
   return (
-    typeof navigator !== "undefined" &&
-    navigator.userAgent.includes("AlyshopAndroid")
+    typeof window !== "undefined" &&
+    (Boolean(window.AlyshopNative) ||
+      (typeof navigator !== "undefined" &&
+        navigator.userAgent.includes("AlyshopAndroid")))
   );
 }
 
