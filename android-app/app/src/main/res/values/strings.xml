@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">alyshop</string>
+    <string name="store_url">https://alyshopweb.vercel.app/</string>
+    <string name="loading_text">Cargando alyshop...</string>
+    <string name="offline_title">Sin conexión a internet</string>
+    <string name="offline_subtitle">Revisa tu Wi-Fi o datos móviles para ver los productos de alyshop.</string>
+    <string name="retry_button">Intentar de nuevo</string>
+</resources>
