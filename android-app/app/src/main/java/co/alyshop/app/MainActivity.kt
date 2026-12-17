@@ -169,21 +169,22 @@ class MainActivity : AppCompatActivity() {
             ?: intent?.getStringExtra("url")
             ?: return null
         val path = if (raw.startsWith("/")) raw else "/$raw"
-        return "https://alyshopweb.vercel.app$path"
+        return "https://${getString(R.string.store_host)}$path"
     }
 
     private fun resolveAuthDeepLinkUrl(intent: Intent?): String? {
         val data = intent?.data ?: return null
         if (data.scheme != "alyshop" || data.host != "auth") return null
 
+        val baseUrl = "https://${getString(R.string.store_host)}"
         val error = data.getQueryParameter("error")
         if (!error.isNullOrBlank()) {
-            return "https://alyshopweb.vercel.app/mi-cuenta?auth_error=1"
+            return "$baseUrl/mi-cuenta?auth_error=1"
         }
 
         val code = data.getQueryParameter("code") ?: return null
         val next = data.getQueryParameter("next") ?: "/checkout"
-        return "https://alyshopweb.vercel.app/auth/callback?code=${Uri.encode(code)}&next=${Uri.encode(next)}"
+        return "$baseUrl/auth/callback?code=${Uri.encode(code)}&next=${Uri.encode(next)}"
     }
 
     private fun setupSwipeRefresh() {
@@ -302,7 +303,8 @@ class MainActivity : AppCompatActivity() {
                 }
 
                 if (scheme == "http" || scheme == "https") {
-                    if (host == "alyshopweb.vercel.app" || host.endsWith(".supabase.co")) {
+                    val storeHost = getString(R.string.store_host).lowercase()
+                    if (host == storeHost || host.endsWith(".supabase.co")) {
                         return false
                     }
                     openExternalUri(uri)

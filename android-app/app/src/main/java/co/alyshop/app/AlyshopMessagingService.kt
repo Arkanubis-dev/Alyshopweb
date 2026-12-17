@@ -79,7 +79,6 @@ class AlyshopMessagingService : FirebaseMessagingService() {
 
     companion object {
         const val EXTRA_TARGET_URL = "extra_target_url"
-        private const val REGISTER_ENDPOINT = "https://alyshopweb.vercel.app/api/push/register"
         private val executor = Executors.newSingleThreadExecutor()
 
         fun ensureNotificationChannel(context: Context) {
@@ -101,9 +100,10 @@ class AlyshopMessagingService : FirebaseMessagingService() {
             if (token.isBlank()) return
             executor.execute {
                 try {
-                    val cookies = CookieManager.getInstance()
-                        .getCookie("https://alyshopweb.vercel.app")
-                    val conn = (URL(REGISTER_ENDPOINT).openConnection() as HttpURLConnection).apply {
+                    val baseUrl = "https://${context.getString(R.string.store_host)}"
+                    val registerEndpoint = "$baseUrl/api/push/register"
+                    val cookies = CookieManager.getInstance().getCookie(baseUrl)
+                    val conn = (URL(registerEndpoint).openConnection() as HttpURLConnection).apply {
                         requestMethod = "POST"
                         connectTimeout = 10000
                         readTimeout = 10000
