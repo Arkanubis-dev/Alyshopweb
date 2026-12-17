@@ -3,7 +3,7 @@
 import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { Home, Grid, Heart, ShoppingBag } from "lucide-react";
+import { Home, Grid, Heart, ShoppingBag, User } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { MobileCategoryDrawer } from "./MobileCategoryDrawer";
@@ -41,7 +41,7 @@ export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) 
           {/* Inicio */}
           <Link
             href="/"
-            className={`flex flex-col items-center justify-center py-1 px-3 transition-colors ${
+            className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-3 transition-colors ${
               pathname === "/" ? "text-[#6D4BB8]" : "text-[#7A7590] hover:text-[#2E2A3B]"
             }`}
           >
@@ -59,7 +59,7 @@ export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) 
           <button
             type="button"
             onClick={() => setIsDrawerOpen(true)}
-            className="flex flex-col items-center justify-center py-1 px-3 text-[#7A7590] hover:text-[#2E2A3B] transition-colors"
+            className="flex flex-col items-center justify-center py-1 px-1.5 sm:px-3 text-[#7A7590] hover:text-[#2E2A3B] transition-colors"
           >
             <Grid className="w-5 h-5" strokeWidth={1.6} />
             <span className="text-[10px] font-medium mt-0.5">Categorías</span>
@@ -68,7 +68,7 @@ export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) 
           {/* Favoritos */}
           <Link
             href="/favoritos"
-            className={`relative flex flex-col items-center justify-center py-1 px-3 transition-colors ${
+            className={`relative flex flex-col items-center justify-center py-1 px-1.5 sm:px-3 transition-colors ${
               pathname === "/favoritos" ? "text-[#6D4BB8]" : "text-[#7A7590] hover:text-[#2E2A3B]"
             }`}
           >
@@ -95,7 +95,7 @@ export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) 
           {/* Carrito */}
           <Link
             href="/carrito"
-            className={`relative flex flex-col items-center justify-center py-1 px-3 transition-colors ${
+            className={`relative flex flex-col items-center justify-center py-1 px-1.5 sm:px-3 transition-colors ${
               pathname === "/carrito" ? "text-[#6D4BB8]" : "text-[#7A7590] hover:text-[#2E2A3B]"
             }`}
           >
@@ -116,6 +116,23 @@ export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) 
               }`}
             >
               Carrito
+            </span>
+          </Link>
+
+          {/* Cuenta */}
+          <Link
+            href="/mi-cuenta"
+            className={`flex flex-col items-center justify-center py-1 px-1.5 sm:px-3 transition-colors ${
+              pathname === "/mi-cuenta" ? "text-[#6D4BB8]" : "text-[#7A7590] hover:text-[#2E2A3B]"
+            }`}
+          >
+            <User className="w-5 h-5" strokeWidth={pathname === "/mi-cuenta" ? 2 : 1.6} />
+            <span
+              className={`text-[10px] mt-0.5 ${
+                pathname === "/mi-cuenta" ? "font-bold text-[#6D4BB8]" : "font-medium"
+              }`}
+            >
+              Cuenta
             </span>
           </Link>
         </div>

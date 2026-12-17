@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -12,7 +12,6 @@ import {
   MapPin,
   User,
   Phone,
-  Building,
   FileText,
   AlertCircle,
   Loader2,
@@ -20,9 +19,18 @@ import {
   ShieldCheck,
   Mail,
   CreditCard,
+  CheckCircle2,
+  LogOut,
 } from "lucide-react";
 import { checkoutSchema, CheckoutSchemaType } from "@/lib/validations/checkout";
 import { createOrderAction } from "@/app/actions/order";
+import {
+  CustomerAccountState,
+  getCurrentCustomerProfileAction,
+  saveCustomerProfileAction,
+} from "@/app/actions/customer-profile";
+import { signOutCustomer } from "@/lib/customer-auth";
+import { GoogleLoginButton } from "./GoogleLoginButton";
 import { useCartStore } from "@/store/useCartStore";
 import { formatCOP } from "@/lib/utils";
 
@@ -30,6 +38,8 @@ export function CheckoutView() {
   const router = useRouter();
   const [serverError, setServerError] = useState<string | null>(null);
   const [isSubmitting, setIsSubmitting] = useState(false);
+  const [authLoading, setAuthLoading] = useState(true);
+  const [accountState, setAccountState] = useState<CustomerAccountState | null>(null);
 
   const items = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clearCart);
@@ -61,9 +71,43 @@ export function CheckoutView() {
     },
   });
 
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const state = await getCurrentCustomerProfileAction();
+      if (!active) return;
+      setAccountState(state);
+      if (state.authenticated && state.profile) {
+        const p = state.profile;
+        if (p.full_name) setValue("customer_name", p.full_name);
+        if (p.id_number) setValue("customer_id_number", p.id_number);
+        if (p.phone) setValue("customer_phone", p.phone);
+        if (p.email) setValue("customer_email", p.email);
+        if (p.city) setValue("city", p.city);
+        if (p.neighborhood) setValue("neighborhood", p.neighborhood);
+        if (p.address) setValue("address", p.address);
+        if (p.indications) setValue("indications", p.indications);
+      }
+      setAuthLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, [setValue]);
+
+  const handleSwitchAccount = async () => {
+    await signOutCustomer();
+    setAccountState({ authenticated: false, profile: null, orders: [] });
+  };
+
   const selectedDelivery = watch("delivery_method");
 
   const onSubmit = async (data: CheckoutSchemaType) => {
+    if (!accountState?.authenticated) {
+      setServerError("Debes iniciar sesión con tu cuenta de Google para completar tu compra.");
+      return;
+    }
+
     if (cartItems.length === 0) {
       setServerError("Tu carrito está vacío. Agrega productos antes de continuar.");
       return;
@@ -72,6 +116,17 @@ export function CheckoutView() {
     try {
       setIsSubmitting(true);
       setServerError(null);
+
+      // Guardar/actualizar el perfil del cliente con cualquier modificación hecha antes del pedido
+      await saveCustomerProfileAction({
+        full_name: data.customer_name,
+        id_number: data.customer_id_number,
+        phone: data.customer_phone,
+        city: data.city,
+        neighborhood: data.neighborhood,
+        address: data.address,
+        indications: data.indications || "",
+      });
 
       const cartPayload = cartItems.map((item) => ({
         product_id: item.product.id,
@@ -99,7 +154,7 @@ export function CheckoutView() {
 
       // Redirigir a la página de confirmación del pedido
       router.push(`/pedido/${result.order_code}?token=${result.public_token}`);
-    } catch (err: any) {
+    } catch (err: unknown) {
       console.error("Error submitting checkout:", err);
       setServerError("Ocurrió un problema de conexión al registrar tu pedido. Intenta nuevamente.");
       setIsSubmitting(false);
@@ -148,16 +203,112 @@ export function CheckoutView() {
       )}
 
       {/* Main Checkout Grid */}
+      {authLoading ? (
+        <div className="bg-white rounded-3xl border border-[#F0E8F2] p-12 flex flex-col items-center justify-center gap-3 text-[#7A7590]">
+          <Loader2 className="w-8 h-8 animate-spin text-[#F472A8]" />
+          <p className="text-sm font-medium">Verificando tu sesión de Google...</p>
+        </div>
+      ) : !accountState?.authenticated ? (
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+          {/* Google Sign-In Gate (lg: 7 cols) */}
+          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-6 sm:p-10 space-y-6 text-center">
+            <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FCE4EF] to-[#EEEAFB] flex items-center justify-center mx-auto text-[#6D4BB8]">
+              <ShieldCheck className="w-8 h-8" />
+            </div>
+
+            <div className="space-y-2 max-w-md mx-auto">
+              <h1 className="text-xl sm:text-2xl font-extrabold text-[#2E2A3B] tracking-tight">
+                Inicia sesión con Google para comprar
+              </h1>
+              <p className="text-xs sm:text-sm text-[#7A7590] leading-relaxed">
+                Para proteger tu compra y guardar tu nombre, cédula, celular y dirección de entrega en tu perfil, ingresa con tu cuenta de Google. Tus productos del carrito siguen aquí seguros.
+              </p>
+            </div>
+
+            <div className="max-w-sm mx-auto">
+              <GoogleLoginButton
+                nextPath="/checkout"
+                label="Continuar con Google para comprar"
+              />
+            </div>
+
+            <p className="text-[11px] text-[#7A7590]">
+              Si ya compraste antes, tus datos de envío se completarán automáticamente.
+            </p>
+          </div>
+
+          {/* Cart Snapshot (lg: 5 cols) */}
+          <div className="lg:col-span-5 bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-6 space-y-4">
+            <h2 className="text-sm font-bold uppercase tracking-wider text-[#2E2A3B] pb-3 border-b border-[#FAF5FC]">
+              Tu pedido ({cartItems.length} {cartItems.length === 1 ? "ítem" : "ítems"})
+            </h2>
+            <div className="max-h-60 overflow-y-auto space-y-3 pr-1 divide-y divide-[#FAF5FC]">
+              {cartItems.map((item) => (
+                <div key={item.product.id} className="pt-2 first:pt-0 flex items-center gap-3">
+                  <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#FAF5FB] border border-[#F0E8F2] shrink-0">
+                    <Image
+                      src={item.product.images[0]?.url || "/placeholder.png"}
+                      alt={item.product.name}
+                      fill
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex-1 min-w-0">
+                    <p className="text-xs font-bold text-[#2E2A3B] truncate">{item.product.name}</p>
+                    <p className="text-[11px] text-[#7A7590]">
+                      Cantidad: {item.quantity} x {formatCOP(item.product.price)}
+                    </p>
+                  </div>
+                  <span className="text-xs font-bold text-[#6D4BB8] shrink-0">
+                    {formatCOP(item.product.price * item.quantity)}
+                  </span>
+                </div>
+              ))}
+            </div>
+            <div className="pt-3 border-t border-[#F0E8F2] flex items-center justify-between">
+              <span className="text-sm font-bold text-[#2E2A3B]">TOTAL:</span>
+              <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(subtotal)}</span>
+            </div>
+          </div>
+        </div>
+      ) : (
       <form onSubmit={handleSubmit(onSubmit)}>
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
           {/* Form Column (lg: 7 cols) */}
           <div className="lg:col-span-7 bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-8 space-y-6">
+            {/* Sesión Google verificada */}
+            <div className="p-3.5 rounded-2xl bg-[#FAF5FB] border border-[#E4D5E8] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+              <div className="flex items-center gap-2 min-w-0">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                <div className="min-w-0">
+                  <p className="text-[11px] font-bold text-[#6D4BB8]">Cuenta Google verificada</p>
+                  <p className="text-xs text-[#2E2A3B] truncate">{accountState.profile?.email}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 shrink-0">
+                <Link
+                  href="/mi-cuenta"
+                  className="text-[11px] font-semibold text-[#6D4BB8] hover:underline"
+                >
+                  Mi perfil
+                </Link>
+                <button
+                  type="button"
+                  onClick={handleSwitchAccount}
+                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A7590] hover:text-red-600 cursor-pointer"
+                >
+                  <LogOut className="w-3 h-3" />
+                  <span>Cambiar</span>
+                </button>
+              </div>
+            </div>
+
             <div>
               <h1 className="text-xl sm:text-2xl font-extrabold text-[#2E2A3B] tracking-tight">
                 Finalizar Compra
               </h1>
               <p className="text-xs sm:text-sm text-[#7A7590] mt-1">
-                Ingresa tus datos personales (Cédula, Correo, Celular y Dirección) para registrar tu pedido y enviar la confirmación por WhatsApp.
+                Verifica o actualiza tus datos personales y dirección de entrega. Se guardarán automáticamente en tu perfil para próximas compras.
               </p>
             </div>
 
@@ -241,21 +392,22 @@ export function CheckoutView() {
                   )}
                 </div>
 
-                {/* 4. Correo Electrónico (Abajo de Nombre y Celular) */}
+                {/* 4. Correo Electrónico (Vinculado a Google) */}
                 <div className="space-y-1">
                   <label htmlFor="customer_email" className="text-xs font-semibold text-[#2E2A3B] flex items-center justify-between">
                     <span className="flex items-center gap-1.5">
                       <Mail className="w-3.5 h-3.5 text-[#6D4BB8]" />
-                      <span>Correo electrónico *</span>
+                      <span>Correo de tu cuenta Google *</span>
                     </span>
-                    <span className="text-[10px] text-[#7A7590] font-normal">Para comprobante</span>
+                    <span className="text-[10px] text-emerald-600 font-semibold">Verificado</span>
                   </label>
                   <input
                     id="customer_email"
                     type="email"
+                    readOnly
                     {...register("customer_email")}
-                    placeholder="Ej: tuemail@ejemplo.com"
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
+                    placeholder="tuemail@gmail.com"
+                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#F4EFF7] border border-[#F0E8F2] text-[#7A7590] cursor-not-allowed focus:outline-none"
                   />
                   {errors.customer_email && (
                     <p className="text-[11px] text-red-500 font-medium">
@@ -493,6 +645,7 @@ export function CheckoutView() {
           </div>
         </div>
       </form>
+      )}
     </div>
   );
 }

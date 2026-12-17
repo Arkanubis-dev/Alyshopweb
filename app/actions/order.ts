@@ -39,7 +39,29 @@ export async function createOrderAction(
     return { success: false, error: firstError };
   }
 
-  const data = validation.data;
+  const rawData = validation.data;
+
+  // 1.1 Verificar sesión autenticada con Google cuando Supabase está configurado
+  const userClient = await createClient();
+  let verifiedEmail = rawData.customer_email;
+  if (userClient) {
+    const {
+      data: { user },
+    } = await userClient.auth.getUser();
+
+    if (!user || !user.email) {
+      return {
+        success: false,
+        error: "Debes iniciar sesión con tu cuenta de Google para concretar tu compra.",
+      };
+    }
+    verifiedEmail = user.email;
+  }
+
+  const data: CheckoutSchemaType = {
+    ...rawData,
+    customer_email: verifiedEmail,
+  };
 
   // 2. Validar que el carrito no esté vacío
   if (!cartItems || cartItems.length === 0) {

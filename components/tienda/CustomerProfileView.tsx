@@ -1,0 +1,416 @@
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
+import {
+  User,
+  CreditCard,
+  Mail,
+  Phone,
+  MapPin,
+  Save,
+  LogOut,
+  ShieldCheck,
+  ShoppingBag,
+  CheckCircle2,
+  AlertCircle,
+  Loader2,
+  ArrowRight,
+  ExternalLink,
+} from "lucide-react";
+import {
+  CustomerAccountState,
+  getCurrentCustomerProfileAction,
+  saveCustomerProfileAction,
+} from "@/app/actions/customer-profile";
+import { signOutCustomer } from "@/lib/customer-auth";
+import { GoogleLoginButton } from "./GoogleLoginButton";
+import { formatCOP } from "@/lib/utils";
+
+export function CustomerProfileView() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const authError = searchParams.get("auth_error");
+
+  const [loading, setLoading] = useState(true);
+  const [account, setAccount] = useState<CustomerAccountState | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
+
+  const [fullName, setFullName] = useState("");
+  const [idNumber, setIdNumber] = useState("");
+  const [phone, setPhone] = useState("");
+  const [city, setCity] = useState("Bogotá");
+  const [neighborhood, setNeighborhood] = useState("");
+  const [address, setAddress] = useState("");
+  const [indications, setIndications] = useState("");
+
+  useEffect(() => {
+    let active = true;
+    (async () => {
+      const state = await getCurrentCustomerProfileAction();
+      if (!active) return;
+      setAccount(state);
+      if (state.profile) {
+        setFullName(state.profile.full_name || "");
+        setIdNumber(state.profile.id_number || "");
+        setPhone(state.profile.phone || "");
+        setCity(state.profile.city || "Bogotá");
+        setNeighborhood(state.profile.neighborhood || "");
+        setAddress(state.profile.address || "");
+        setIndications(state.profile.indications || "");
+      }
+      setLoading(false);
+    })();
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  const handleSave = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSaving(true);
+    setFeedback(null);
+
+    const res = await saveCustomerProfileAction({
+      full_name: fullName,
+      id_number: idNumber,
+      phone,
+      city,
+      neighborhood,
+      address,
+      indications,
+    });
+
+    if (res.success && res.profile) {
+      setAccount((prev) =>
+        prev ? { ...prev, profile: res.profile || prev.profile } : prev
+      );
+      setFeedback({
+        type: "ok",
+        text: "¡Datos guardados! Se completarán automáticamente en tu próxima compra.",
+      });
+    } else {
+      setFeedback({
+        type: "error",
+        text: res.error || "No se pudo guardar el perfil.",
+      });
+    }
+    setSaving(false);
+  };
+
+  const handleLogout = async () => {
+    await signOutCustomer();
+    setAccount({ authenticated: false, profile: null, orders: [] });
+    router.refresh();
+  };
+
+  if (loading) {
+    return (
+      <div className="max-w-3xl mx-auto px-4 py-16 flex flex-col items-center justify-center gap-3 text-[#7A7590]">
+        <Loader2 className="w-8 h-8 animate-spin text-[#F472A8]" />
+        <p className="text-sm font-medium">Cargando tu cuenta...</p>
+      </div>
+    );
+  }
+
+  if (!account?.authenticated || !account.profile) {
+    return (
+      <div className="max-w-md mx-auto px-4 py-10 sm:py-16">
+        <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-6 sm:p-8 text-center space-y-5">
+          <div className="w-16 h-16 rounded-2xl bg-gradient-to-br from-[#FCE4EF] to-[#EEEAFB] flex items-center justify-center mx-auto text-[#6D4BB8]">
+            <ShieldCheck className="w-8 h-8" />
+          </div>
+
+          <div className="space-y-2">
+            <h1 className="text-xl sm:text-2xl font-extrabold text-[#2E2A3B]">
+              Tu cuenta en alyshop
+            </h1>
+            <p className="text-xs sm:text-sm text-[#7A7590] leading-relaxed">
+              Inicia sesión con tu cuenta de Google para guardar tu nombre, cédula, celular y dirección de entrega de forma segura y comprar mucho más rápido.
+            </p>
+          </div>
+
+          {authError && (
+            <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2 text-left">
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+              <span>No se pudo completar el inicio de sesión con Google. Inténtalo de nuevo.</span>
+            </div>
+          )}
+
+          <GoogleLoginButton nextPath="/mi-cuenta" label="Iniciar sesión con Google" />
+
+          <div className="pt-2 border-t border-[#FAF5FC]">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-1.5 text-xs font-semibold text-[#6D4BB8] hover:text-[#F472A8]"
+            >
+              <span>Seguir viendo productos sin iniciar sesión</span>
+              <ArrowRight className="w-3.5 h-3.5" />
+            </Link>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const profile = account.profile;
+
+  return (
+    <div className="max-w-4xl mx-auto px-3 sm:px-6 py-5 sm:py-8 space-y-6">
+      {/* Cabecera de cuenta */}
+      <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+        <div className="flex items-center gap-3.5 min-w-0">
+          {profile.avatar_url ? (
+            <img
+              src={profile.avatar_url}
+              alt={profile.full_name || "Cliente"}
+              className="w-13 h-13 rounded-full object-cover border-2 border-[#FCE4EF] shrink-0"
+            />
+          ) : (
+            <div className="w-13 h-13 rounded-full bg-[#FCE4EF] text-[#6D4BB8] font-bold text-lg flex items-center justify-center shrink-0">
+              {(profile.full_name || profile.email || "A").charAt(0).toUpperCase()}
+            </div>
+          )}
+          <div className="min-w-0">
+            <h1 className="text-lg sm:text-xl font-extrabold text-[#2E2A3B] truncate">
+              {profile.full_name || "Mi Perfil"}
+            </h1>
+            <p className="text-xs text-[#7A7590] flex items-center gap-1.5 truncate">
+              <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500 shrink-0" />
+              <span className="truncate">{profile.email}</span>
+            </p>
+          </div>
+        </div>
+
+        <button
+          type="button"
+          onClick={handleLogout}
+          className="inline-flex items-center justify-center gap-2 px-4 py-2 rounded-xl border border-[#F0E8F2] hover:border-red-200 hover:bg-red-50 text-xs font-semibold text-[#7A7590] hover:text-red-600 transition-colors cursor-pointer shrink-0"
+        >
+          <LogOut className="w-4 h-4" />
+          <span>Cerrar sesión</span>
+        </button>
+      </div>
+
+      {/* Formulario de datos personales y entrega */}
+      <form
+        onSubmit={handleSave}
+        className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-8 space-y-5"
+      >
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#F0E8F2]">
+          <div>
+            <h2 className="text-base sm:text-lg font-extrabold text-[#2E2A3B]">
+              Mis datos personales y de entrega
+            </h2>
+            <p className="text-xs text-[#7A7590]">
+              Modifica tus datos cuando quieras; se usarán automáticamente en tus compras.
+            </p>
+          </div>
+        </div>
+
+        {feedback && (
+          <div
+            className={`p-3.5 rounded-2xl border text-xs sm:text-sm flex items-start gap-2.5 ${
+              feedback.type === "ok"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-red-50 border-red-200 text-red-700"
+            }`}
+          >
+            {feedback.type === "ok" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0 mt-0.5 text-emerald-600" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0 mt-0.5 text-red-600" />
+            )}
+            <span>{feedback.text}</span>
+          </div>
+        )}
+
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+          <div className="space-y-1">
+            <label htmlFor="profile_name" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+              <User className="w-3.5 h-3.5 text-[#6D4BB8]" />
+              <span>Nombre completo *</span>
+            </label>
+            <input
+              id="profile_name"
+              type="text"
+              required
+              value={fullName}
+              onChange={(e) => setFullName(e.target.value)}
+              placeholder="Ej: Carolina Gómez"
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="profile_id" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+              <CreditCard className="w-3.5 h-3.5 text-[#6D4BB8]" />
+              <span>Cédula / Documento *</span>
+            </label>
+            <input
+              id="profile_id"
+              type="text"
+              required
+              value={idNumber}
+              onChange={(e) => setIdNumber(e.target.value)}
+              placeholder="Ej: 1020789456"
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="profile_email" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+              <Mail className="w-3.5 h-3.5 text-[#6D4BB8]" />
+              <span>Correo vinculado (Google)</span>
+            </label>
+            <input
+              id="profile_email"
+              type="email"
+              readOnly
+              value={profile.email}
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#F4EFF7] border border-[#F0E8F2] text-[#7A7590] cursor-not-allowed"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="profile_phone" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+              <Phone className="w-3.5 h-3.5 text-[#25D366]" />
+              <span>Celular (WhatsApp) *</span>
+            </label>
+            <div className="relative flex items-center">
+              <span className="absolute left-3 text-xs text-[#7A7590] font-semibold">+57</span>
+              <input
+                id="profile_phone"
+                type="tel"
+                maxLength={10}
+                required
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="3001234567"
+                className="w-full text-xs sm:text-sm pl-11 pr-3 py-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+              />
+            </div>
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="profile_city" className="text-xs font-semibold text-[#2E2A3B]">
+              Ciudad / Municipio *
+            </label>
+            <input
+              id="profile_city"
+              type="text"
+              required
+              value={city}
+              onChange={(e) => setCity(e.target.value)}
+              placeholder="Ej: Bogotá"
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+            />
+          </div>
+
+          <div className="space-y-1">
+            <label htmlFor="profile_neighborhood" className="text-xs font-semibold text-[#2E2A3B]">
+              Barrio *
+            </label>
+            <input
+              id="profile_neighborhood"
+              type="text"
+              required
+              value={neighborhood}
+              onChange={(e) => setNeighborhood(e.target.value)}
+              placeholder="Ej: Chapinero"
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+            />
+          </div>
+
+          <div className="sm:col-span-2 space-y-1">
+            <label htmlFor="profile_address" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+              <MapPin className="w-3.5 h-3.5 text-[#F472A8]" />
+              <span>Dirección de entrega *</span>
+            </label>
+            <input
+              id="profile_address"
+              type="text"
+              required
+              value={address}
+              onChange={(e) => setAddress(e.target.value)}
+              placeholder="Ej: Calle 10 # 5-20"
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+            />
+          </div>
+
+          <div className="sm:col-span-2 space-y-1">
+            <label htmlFor="profile_indications" className="text-xs font-semibold text-[#2E2A3B]">
+              Indicaciones adicionales (opcional)
+            </label>
+            <input
+              id="profile_indications"
+              type="text"
+              value={indications}
+              onChange={(e) => setIndications(e.target.value)}
+              placeholder="Apto, torre, casa, portería..."
+              className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+            />
+          </div>
+        </div>
+
+        <button
+          type="submit"
+          disabled={saving}
+          className="w-full sm:w-auto px-6 py-3 rounded-2xl bg-[#F472A8] hover:bg-[#E35E96] text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-xs transition-all active:scale-98 disabled:opacity-70 cursor-pointer"
+        >
+          {saving ? (
+            <>
+              <Loader2 className="w-4 h-4 animate-spin" />
+              <span>Guardando datos...</span>
+            </>
+          ) : (
+            <>
+              <Save className="w-4 h-4" />
+              <span>Guardar datos de mi perfil</span>
+            </>
+          )}
+        </button>
+      </form>
+
+      {/* Historial de pedidos del usuario */}
+      <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-8 space-y-4">
+        <div className="flex items-center gap-2 pb-2 border-b border-[#F0E8F2]">
+          <ShoppingBag className="w-4 h-4 text-[#6D4BB8]" />
+          <h2 className="text-base font-extrabold text-[#2E2A3B]">Mis pedidos recientes</h2>
+        </div>
+
+        {account.orders.length === 0 ? (
+          <p className="text-xs sm:text-sm text-[#7A7590]">
+            Aún no tienes pedidos registrados con este correo.
+          </p>
+        ) : (
+          <div className="space-y-2.5">
+            {account.orders.map((ord) => (
+              <Link
+                key={ord.id}
+                href={`/pedido/${ord.code}?token=${ord.public_token}`}
+                className="flex items-center justify-between gap-3 p-3.5 rounded-2xl bg-[#FAF5FB] hover:bg-[#FCE4EF]/30 border border-[#F0E8F2] transition-colors"
+              >
+                <div>
+                  <p className="text-sm font-bold text-[#6D4BB8]">{ord.code}</p>
+                  <p className="text-[11px] text-[#7A7590]">
+                    {new Date(ord.created_at).toLocaleDateString("es-CO")} ·{" "}
+                    <span className="capitalize font-medium text-[#2E2A3B]">{ord.status}</span>
+                  </p>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="text-sm font-bold text-[#2E2A3B]">
+                    {formatCOP(ord.total)}
+                  </span>
+                  <ExternalLink className="w-4 h-4 text-[#7A7590]" />
+                </div>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}

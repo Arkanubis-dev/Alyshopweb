@@ -1,14 +1,17 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import Link from "next/link";
-import { User, Heart, ShoppingBag, ChevronDown, Menu } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { User, Heart, ShoppingBag, ChevronDown, Menu, LogOut, Shield } from "lucide-react";
 import { Logo } from "./Logo";
 import { SearchBar } from "./SearchBar";
 import { MobileCategoryDrawer } from "./MobileCategoryDrawer";
 import { useCartStore } from "@/store/useCartStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { isColorDark } from "@/lib/theme-palettes";
+import { createClient } from "@/lib/supabase/client";
+import { signInWithGoogleForStore, signOutCustomer } from "@/lib/customer-auth";
 import { Category } from "@/types";
 
 interface HeaderProps {
@@ -19,8 +22,48 @@ interface HeaderProps {
 }
 
 export function Header({ logoUrl, storeName, headerBg, categories = [] }: HeaderProps = {}) {
+  const router = useRouter();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [customerUser, setCustomerUser] = useState<{ email: string; name?: string } | null>(null);
+  const accountMenuRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+
+    supabase.auth.getUser().then(({ data }) => {
+      if (data.user?.email) {
+        const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
+        const fullName = typeof meta.full_name === "string" ? meta.full_name : undefined;
+        setCustomerUser({ email: data.user.email, name: fullName });
+      }
+    });
+
+    const { data: subscription } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (session?.user?.email) {
+        const meta = (session.user.user_metadata || {}) as Record<string, unknown>;
+        const fullName = typeof meta.full_name === "string" ? meta.full_name : undefined;
+        setCustomerUser({ email: session.user.email, name: fullName });
+      } else {
+        setCustomerUser(null);
+      }
+    });
+
+    return () => {
+      subscription.subscription.unsubscribe();
+    };
+  }, []);
+
+  useEffect(() => {
+    function handleOutside(e: MouseEvent) {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setIsAccountOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", handleOutside);
+    return () => document.removeEventListener("mousedown", handleOutside);
+  }, []);
 
   const isDark = isColorDark(headerBg);
 
@@ -73,11 +116,10 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
             {/* Right Action Icons (Icon on top, text below) */}
             <div className="flex items-center gap-1 sm:gap-4 md:gap-5 shrink-0">
               {/* Mi Cuenta */}
-              <div className="relative">
+              <div ref={accountMenuRef} className="relative">
                 <button
                   type="button"
-                  onClick={() => setIsAccountOpen(!isAccountOpen)}
-                  onBlur={() => setTimeout(() => setIsAccountOpen(false), 200)}
+                  onClick={() => setIsAccountOpen((prev) => !prev)}
                   className={`flex flex-col items-center justify-center group py-1 px-1.5 sm:px-2 rounded-xl transition-colors cursor-pointer ${
                     isDark ? "hover:bg-white/10" : "hover:bg-[#FCE4EF]/40"
                   }`}
@@ -101,18 +143,75 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
 
                 {/* Account dropdown */}
                 {isAccountOpen && (
-                  <div className="absolute right-0 top-full mt-1.5 w-48 bg-white rounded-2xl border border-[#F0E8F2] shadow-lg py-2 z-50 animate-in fade-in duration-150">
-                    <div className="px-4 py-2 border-b border-[#FAF5FC]">
-                      <p className="text-xs font-semibold text-[#2E2A3B]">Bienvenido a alyshop</p>
-                      <p className="text-[11px] text-[#7A7590]">Acceso a panel</p>
+                  <div className="absolute right-0 top-full mt-1.5 w-56 bg-white rounded-2xl border border-[#F0E8F2] shadow-lg py-2 z-50 animate-in fade-in duration-150">
+                    {customerUser ? (
+                      <>
+                        <div className="px-4 py-2 border-b border-[#FAF5FC]">
+                          <p className="text-xs font-bold text-[#2E2A3B] truncate">
+                            {customerUser.name || "Mi cuenta"}
+                          </p>
+                          <p className="text-[11px] text-[#7A7590] truncate">
+                            {customerUser.email}
+                          </p>
+                        </div>
+                        <Link
+                          href="/mi-cuenta"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2.5 text-xs text-[#2E2A3B] hover:bg-[#FCE4EF]/40 hover:text-[#6D4BB8] transition-colors"
+                        >
+                          <User className="w-3.5 h-3.5 text-[#6D4BB8]" />
+                          Mi perfil y pedidos
+                        </Link>
+                        <button
+                          type="button"
+                          onClick={async () => {
+                            setIsAccountOpen(false);
+                            await signOutCustomer();
+                            router.refresh();
+                          }}
+                          className="w-full flex items-center gap-2 px-4 py-2.5 text-xs text-red-600 hover:bg-red-50 transition-colors text-left cursor-pointer"
+                        >
+                          <LogOut className="w-3.5 h-3.5" />
+                          Cerrar sesión
+                        </button>
+                      </>
+                    ) : (
+                      <>
+                        <div className="px-4 py-2 border-b border-[#FAF5FC]">
+                          <p className="text-xs font-semibold text-[#2E2A3B]">Bienvenido a alyshop</p>
+                          <p className="text-[11px] text-[#7A7590]">Tu perfil de compras</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setIsAccountOpen(false);
+                            signInWithGoogleForStore("/mi-cuenta");
+                          }}
+                          className="w-full flex items-center gap-2 px-4 py-2.5 text-xs font-semibold text-[#6D4BB8] hover:bg-[#FCE4EF]/40 transition-colors text-left cursor-pointer"
+                        >
+                          <User className="w-3.5 h-3.5 text-[#F472A8]" />
+                          Iniciar sesión con Google
+                        </button>
+                        <Link
+                          href="/mi-cuenta"
+                          onClick={() => setIsAccountOpen(false)}
+                          className="flex items-center gap-2 px-4 py-2 text-xs text-[#2E2A3B] hover:bg-[#FCE4EF]/40 hover:text-[#6D4BB8] transition-colors"
+                        >
+                          <User className="w-3.5 h-3.5 text-[#6D4BB8]" />
+                          Ver mi cuenta
+                        </Link>
+                      </>
+                    )}
+                    <div className="mt-1 pt-1 border-t border-[#FAF5FC]">
+                      <Link
+                        href="/admin/login"
+                        onClick={() => setIsAccountOpen(false)}
+                        className="flex items-center gap-2 px-4 py-2 text-[11px] text-[#7A7590] hover:bg-[#FAF5FB] hover:text-[#6D4BB8] transition-colors"
+                      >
+                        <Shield className="w-3.5 h-3.5" />
+                        Acceso Administrador
+                      </Link>
                     </div>
-                    <Link
-                      href="/admin/login"
-                      className="flex items-center gap-2 px-4 py-2.5 text-xs text-[#2E2A3B] hover:bg-[#FCE4EF]/40 hover:text-[#6D4BB8] transition-colors"
-                    >
-                      <User className="w-3.5 h-3.5 text-[#6D4BB8]" />
-                      Iniciar sesión (Admin)
-                    </Link>
                   </div>
                 )}
               </div>

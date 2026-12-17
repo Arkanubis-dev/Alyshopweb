@@ -8,6 +8,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
+import android.webkit.JavascriptInterface
 import android.webkit.ValueCallback
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceError
@@ -21,6 +22,8 @@ import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.browser.customtabs.CustomTabColorSchemeParams
+import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.button.MaterialButton
@@ -68,13 +71,41 @@ class MainActivity : AppCompatActivity() {
         setupWebView()
         setupBackNavigation()
 
-        if (savedInstanceState != null) {
+        val initialAuthUrl = resolveAuthDeepLinkUrl(intent)
+        if (initialAuthUrl != null) {
+            webView.loadUrl(initialAuthUrl)
+        } else if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
             hasLoadedOnce = true
             splashOverlay.visibility = View.GONE
         } else {
             webView.loadUrl(getString(R.string.store_url))
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        val callbackUrl = resolveAuthDeepLinkUrl(intent)
+        if (callbackUrl != null) {
+            mainFrameError = false
+            offlineView.visibility = View.GONE
+            webView.loadUrl(callbackUrl)
+        }
+    }
+
+    private fun resolveAuthDeepLinkUrl(intent: Intent?): String? {
+        val data = intent?.data ?: return null
+        if (data.scheme != "alyshop" || data.host != "auth") return null
+
+        val error = data.getQueryParameter("error")
+        if (!error.isNullOrBlank()) {
+            return "https://alyshopweb.vercel.app/mi-cuenta?auth_error=1"
+        }
+
+        val code = data.getQueryParameter("code") ?: return null
+        val next = data.getQueryParameter("next") ?: "/checkout"
+        return "https://alyshopweb.vercel.app/auth/callback?code=${Uri.encode(code)}&next=${Uri.encode(next)}"
     }
 
     private fun setupSwipeRefresh() {
@@ -93,6 +124,8 @@ class MainActivity : AppCompatActivity() {
     private fun setupWebView() {
         val settings = webView.settings
         settings.javaScriptEnabled = true
+        settings.javaScriptCanOpenWindowsAutomatically = true
+        settings.setSupportMultipleWindows(false)
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
         settings.allowFileAccess = true
@@ -108,6 +141,7 @@ class MainActivity : AppCompatActivity() {
 
         webView.isHorizontalScrollBarEnabled = false
         webView.overScrollMode = View.OVER_SCROLL_NEVER
+        webView.addJavascriptInterface(AlyshopNativeBridge(), "AlyshopNative")
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -124,6 +158,7 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 swipeRefresh.isRefreshing = false
                 progressBar.visibility = View.GONE
+                CookieManager.getInstance().flush()
                 view?.evaluateJavascript(
                     "document.documentElement.style.overflowX='clip';document.documentElement.style.maxWidth='100%';document.body.style.overflowX='clip';document.body.style.maxWidth='100%';",
                     null
@@ -160,6 +195,15 @@ class MainActivity : AppCompatActivity() {
                 val uri = request?.url ?: return false
                 val scheme = uri.scheme?.lowercase().orEmpty()
                 val host = uri.host?.lowercase().orEmpty()
+                val path = uri.path?.lowercase().orEmpty()
+
+                if (scheme == "alyshop") {
+                    val callbackUrl = resolveAuthDeepLinkUrl(Intent(Intent.ACTION_VIEW, uri))
+                    if (callbackUrl != null) {
+                        webView.loadUrl(callbackUrl)
+                    }
+                    return true
+                }
 
                 if (scheme in setOf("whatsapp", "tel", "mailto", "sms", "geo", "intent")) {
                     openExternalUri(uri)
@@ -168,6 +212,12 @@ class MainActivity : AppCompatActivity() {
 
                 if (host == "wa.me" || host == "api.whatsapp.com" || host == "chat.whatsapp.com") {
                     openExternalUri(uri)
+                    return true
+                }
+
+                // OAuth de Google debe abrirse en Chrome Custom Tabs (Google bloquea WebViews embebidos)
+                if (host == "accounts.google.com" || (host.endsWith(".supabase.co") && path.contains("/auth/v1/authorize"))) {
+                    openInCustomTab(uri)
                     return true
                 }
 
@@ -217,6 +267,21 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun openInCustomTab(uri: Uri) {
+        try {
+            val colors = CustomTabColorSchemeParams.Builder()
+                .setToolbarColor(ContextCompat.getColor(this, R.color.alyshop_pink))
+                .build()
+            val customTabsIntent = CustomTabsIntent.Builder()
+                .setDefaultColorSchemeParams(colors)
+                .setShowTitle(true)
+                .build()
+            customTabsIntent.launchUrl(this, uri)
+        } catch (_: Exception) {
+            openExternalUri(uri)
+        }
+    }
+
     private fun openExternalUri(uri: Uri) {
         try {
             val intent = if (uri.scheme == "intent") {
@@ -249,5 +314,14 @@ class MainActivity : AppCompatActivity() {
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
         webView.saveState(outState)
+    }
+
+    inner class AlyshopNativeBridge {
+        @JavascriptInterface
+        fun openGoogleAuth(url: String) {
+            runOnUiThread {
+                openInCustomTab(Uri.parse(url))
+            }
+        }
     }
 }
