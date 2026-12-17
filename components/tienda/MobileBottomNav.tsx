@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Home, Grid, Heart, ShoppingBag } from "lucide-react";
@@ -13,9 +13,16 @@ interface MobileBottomNavProps {
   categories?: Category[];
 }
 
+const emptySubscribe = () => () => {};
+
 export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) {
   const pathname = usePathname();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const isAndroidApp = useSyncExternalStore(
+    emptySubscribe,
+    () => typeof navigator !== "undefined" && navigator.userAgent.includes("AlyshopAndroid"),
+    () => false
+  );
 
   const cartCount = useCartStore((state) => state.getTotalItems());
   const hasCartHydrated = useCartStore((state) => state.hasHydrated);
@@ -26,7 +33,9 @@ export function MobileBottomNav({ categories = [] }: MobileBottomNavProps = {}) 
     <>
       <nav
         aria-label="Navegación móvil inferior"
-        className="fixed bottom-0 left-0 right-0 z-40 bg-white/95 backdrop-blur-md border-t border-[#F0E8F2] py-1.5 px-4 md:hidden shadow-lg"
+        className={`fixed bottom-0 left-0 right-0 z-50 bg-white/95 backdrop-blur-md border-t border-[#F0E8F2] pt-1.5 pb-[max(0.375rem,env(safe-area-inset-bottom))] px-2 sm:px-4 shadow-[0_-4px_20px_rgba(109,75,184,0.08)] ${
+          isAndroidApp ? "" : "lg:hidden"
+        }`}
       >
         <div className="flex items-center justify-around">
           {/* Inicio */}

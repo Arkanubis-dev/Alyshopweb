@@ -116,14 +116,14 @@ export function ProductCard({ product }: ProductCardProps) {
 
         {/* Price, Rating and Add to Cart Action */}
         <div className="pt-1 border-t border-[#FAF5FC] flex items-end justify-between gap-2">
-          <div className="flex flex-col">
+          <div className="flex flex-col min-w-0">
             {/* Price with comparison */}
-            <div className="flex items-baseline gap-1.5">
-              <span className="text-base sm:text-[17px] font-bold text-[#2E2A3B] tracking-tight">
+            <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0">
+              <span className="text-sm sm:text-[17px] font-bold text-[#2E2A3B] tracking-tight">
                 {formatCOP(product.price)}
               </span>
               {product.compare_price && product.compare_price > product.price && (
-                <span className="text-xs text-[#7A7590]/70 line-through">
+                <span className="text-[11px] sm:text-xs text-[#7A7590]/70 line-through">
                   {formatCOP(product.compare_price)}
                 </span>
               )}

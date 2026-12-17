@@ -45,21 +45,21 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
         }}
       >
         {/* Main Header Container */}
-        <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
-          <div className="flex items-center justify-between gap-4 py-3 sm:py-3.5">
+        <div className="max-w-[1400px] mx-auto px-3 sm:px-6 lg:px-8">
+          <div className="flex items-center justify-between gap-2 sm:gap-4 py-2.5 sm:py-3.5">
             {/* Mobile Menu Trigger & Logo */}
-            <div className="flex items-center gap-3">
+            <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
               <button
                 type="button"
                 onClick={() => setIsDrawerOpen(true)}
-                className={`lg:hidden p-2 rounded-xl transition-colors cursor-pointer ${
+                className={`lg:hidden p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer shrink-0 ${
                   isDark
                     ? "text-white hover:bg-white/10"
                     : "text-[#6D4BB8] hover:bg-[#FCE4EF]/60"
                 }`}
                 aria-label="Abrir menú de categorías"
               >
-                <Menu className="w-6 h-6" strokeWidth={1.8} />
+                <Menu className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={1.8} />
               </button>
 
               <Logo logoUrl={logoUrl} storeName={storeName} />
@@ -71,14 +71,14 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
             </div>
 
             {/* Right Action Icons (Icon on top, text below) */}
-            <div className="flex items-center gap-2 sm:gap-4 md:gap-5">
+            <div className="flex items-center gap-1 sm:gap-4 md:gap-5 shrink-0">
               {/* Mi Cuenta */}
               <div className="relative">
                 <button
                   type="button"
                   onClick={() => setIsAccountOpen(!isAccountOpen)}
                   onBlur={() => setTimeout(() => setIsAccountOpen(false), 200)}
-                  className={`flex flex-col items-center justify-center group py-1 px-2 rounded-xl transition-colors cursor-pointer ${
+                  className={`flex flex-col items-center justify-center group py-1 px-1.5 sm:px-2 rounded-xl transition-colors cursor-pointer ${
                     isDark ? "hover:bg-white/10" : "hover:bg-[#FCE4EF]/40"
                   }`}
                   aria-expanded={isAccountOpen}
@@ -89,7 +89,7 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                     <ChevronDown className="w-3 h-3 -mr-1 ml-0.5 opacity-70 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <span
-                    className={`text-[11px] sm:text-xs font-medium transition-colors mt-0.5 ${
+                    className={`text-[10px] sm:text-xs font-medium transition-colors mt-0.5 whitespace-nowrap ${
                       isDark
                         ? "text-white/90 group-hover:text-white"
                         : "text-[#2E2A3B] group-hover:text-[#6D4BB8]"
@@ -120,7 +120,7 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
               {/* Favoritos */}
               <Link
                 href="/favoritos"
-                className={`relative flex flex-col items-center justify-center group py-1 px-2 rounded-xl transition-colors ${
+                className={`relative flex flex-col items-center justify-center group py-1 px-1.5 sm:px-2 rounded-xl transition-colors ${
                   isDark ? "hover:bg-white/10" : "hover:bg-[#FCE4EF]/40"
                 }`}
                 aria-label="Ver productos favoritos"
@@ -134,7 +134,7 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                   )}
                 </div>
                 <span
-                  className={`text-[11px] sm:text-xs font-medium transition-colors mt-0.5 ${
+                  className={`text-[10px] sm:text-xs font-medium transition-colors mt-0.5 whitespace-nowrap ${
                     isDark
                       ? "text-white/90 group-hover:text-white"
                       : "text-[#2E2A3B] group-hover:text-[#6D4BB8]"
@@ -147,7 +147,7 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
               {/* Carrito */}
               <Link
                 href="/carrito"
-                className={`relative flex flex-col items-center justify-center group py-1 px-2 rounded-xl transition-colors ${
+                className={`relative flex flex-col items-center justify-center group py-1 px-1.5 sm:px-2 rounded-xl transition-colors ${
                   isDark ? "hover:bg-white/10" : "hover:bg-[#FCE4EF]/40"
                 }`}
                 aria-label="Ver carrito de compras"
@@ -161,7 +161,7 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                   )}
                 </div>
                 <span
-                  className={`text-[11px] sm:text-xs font-medium transition-colors mt-0.5 ${
+                  className={`text-[10px] sm:text-xs font-medium transition-colors mt-0.5 whitespace-nowrap ${
                     isDark
                       ? "text-white/90 group-hover:text-white"
                       : "text-[#2E2A3B] group-hover:text-[#6D4BB8]"

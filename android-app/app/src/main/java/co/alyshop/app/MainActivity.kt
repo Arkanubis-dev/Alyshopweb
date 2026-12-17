@@ -96,13 +96,18 @@ class MainActivity : AppCompatActivity() {
         settings.domStorageEnabled = true
         settings.databaseEnabled = true
         settings.allowFileAccess = true
-        settings.loadWithOverviewMode = true
-        settings.useWideViewPort = true
+        settings.loadWithOverviewMode = false
+        settings.useWideViewPort = false
+        settings.textZoom = 100
         settings.setSupportZoom(false)
         settings.builtInZoomControls = false
         settings.displayZoomControls = false
         settings.mediaPlaybackRequiresUserGesture = false
         settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+        settings.userAgentString = "${settings.userAgentString} AlyshopAndroid"
+
+        webView.isHorizontalScrollBarEnabled = false
+        webView.overScrollMode = View.OVER_SCROLL_NEVER
 
         val cookieManager = CookieManager.getInstance()
         cookieManager.setAcceptCookie(true)
@@ -119,6 +124,10 @@ class MainActivity : AppCompatActivity() {
             override fun onPageFinished(view: WebView?, url: String?) {
                 swipeRefresh.isRefreshing = false
                 progressBar.visibility = View.GONE
+                view?.evaluateJavascript(
+                    "document.documentElement.style.overflowX='clip';document.documentElement.style.maxWidth='100%';document.body.style.overflowX='clip';document.body.style.maxWidth='100%';",
+                    null
+                )
                 if (!mainFrameError) {
                     offlineView.visibility = View.GONE
                     hasLoadedOnce = true

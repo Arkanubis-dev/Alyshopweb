@@ -19,7 +19,7 @@ export function WhatsAppFloatingButton({
   const waUrl = `https://wa.me/${cleanNumber}?text=${encodedMsg}`;
 
   return (
-    <div className="fixed bottom-20 right-4 md:bottom-6 md:right-6 z-40 flex items-end gap-2.5 pointer-events-none">
+    <div className="fixed bottom-20 right-4 lg:bottom-6 lg:right-6 z-40 flex items-end gap-2.5 pointer-events-none">
       {/* Speech bubble / tooltip */}
       {showTooltip && (
         <div className="pointer-events-auto hidden sm:flex items-center gap-2 bg-white text-stone-800 text-xs font-bold py-2 px-3.5 rounded-2xl shadow-lg border border-stone-200/80 animate-in fade-in slide-in-from-bottom-2 duration-300">

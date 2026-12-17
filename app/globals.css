@@ -29,6 +29,12 @@
   --font-nunito: 'Nunito', system-ui, sans-serif;
 }
 
+html,
+body {
+  max-width: 100%;
+  overflow-x: clip;
+}
+
 body {
   background-color: #FFFBF7;
   color: #2E2A3B;

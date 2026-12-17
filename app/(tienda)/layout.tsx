@@ -24,7 +24,7 @@ export default async function TiendaLayout({
   const activeCategories = (categories || []).filter((c) => c.is_active !== false);
 
   return (
-    <div className="tienda-root min-h-screen flex flex-col bg-[#FFFBF7] relative">
+    <div className="tienda-root min-h-screen flex flex-col bg-[#FFFBF7] relative overflow-x-clip">
       {/* Marcas de agua semi-transparentes de iconos de categorías en el fondo */}
       <CategoryWatermarks />
 
