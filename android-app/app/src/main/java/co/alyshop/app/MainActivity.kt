@@ -9,6 +9,7 @@ import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.provider.Settings
 import android.view.View
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
@@ -28,6 +29,8 @@ import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
+import androidx.core.app.ActivityCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.button.MaterialButton
@@ -45,6 +48,7 @@ class MainActivity : AppCompatActivity() {
     private var filePathCallback: ValueCallback<Array<Uri>>? = null
     private var hasLoadedOnce = false
     private var mainFrameError = false
+    private var askedThisSession = false
 
     private val fileChooserLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -58,8 +62,19 @@ class MainActivity : AppCompatActivity() {
     private val notificationPermissionLauncher = registerForActivityResult(
         ActivityResultContracts.RequestPermission()
     ) { granted ->
+        val prefs = getSharedPreferences("alyshop_prefs", MODE_PRIVATE)
         if (granted) {
+            prefs.edit().putBoolean("perm_permanently_denied", false).apply()
             registerPushTokenIfAvailable()
+            Toast.makeText(this, "¡Notificaciones activadas! 🎉", Toast.LENGTH_SHORT).show()
+        } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val canShowRationale = ActivityCompat.shouldShowRequestPermissionRationale(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            )
+            if (!canShowRationale) {
+                prefs.edit().putBoolean("perm_permanently_denied", true).apply()
+            }
         }
     }
 
@@ -96,11 +111,17 @@ class MainActivity : AppCompatActivity() {
             webView.restoreState(savedInstanceState)
             hasLoadedOnce = true
             splashOverlay.visibility = View.GONE
+            askedThisSession = savedInstanceState.getBoolean("asked_this_session", false)
         } else {
             webView.loadUrl(getString(R.string.store_url))
         }
+    }
 
-        suggestAndRequestNotificationPermission()
+    override fun onResume() {
+        super.onResume()
+        if (hasNotificationPermissionGranted()) {
+            registerPushTokenIfAvailable()
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -122,36 +143,76 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    private fun hasNotificationPermissionGranted(): Boolean {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val permGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+            if (!permGranted) return false
+        }
+        return NotificationManagerCompat.from(this).areNotificationsEnabled()
+    }
+
     private fun suggestAndRequestNotificationPermission() {
-        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+        if (hasNotificationPermissionGranted()) {
             registerPushTokenIfAvailable()
             return
         }
 
-        val alreadyGranted = ContextCompat.checkSelfPermission(
-            this,
-            Manifest.permission.POST_NOTIFICATIONS
-        ) == PackageManager.PERMISSION_GRANTED
+        if (askedThisSession) return
+        askedThisSession = true
 
-        if (alreadyGranted) {
-            registerPushTokenIfAvailable()
-            return
-        }
+        showNotificationPromptDialog()
+    }
 
-        val prefs = getSharedPreferences("alyshop_prefs", MODE_PRIVATE)
-        val alreadyAsked = prefs.getBoolean("asked_notifications", false)
-        if (alreadyAsked) return
-
-        prefs.edit().putBoolean("asked_notifications", true).apply()
-
+    private fun showNotificationPromptDialog() {
+        if (isFinishing || isDestroyed) return
         AlertDialog.Builder(this)
-            .setTitle("¡Activa nuestras promociones!")
-            .setMessage("Permite las notificaciones de alyshop para recibir avisos cuando haya artículos en promoción y descuentos especiales.")
+            .setTitle("¡Activa tus notificaciones!")
+            .setMessage("Permite las notificaciones de alyshop para recibir avisos cuando haya promociones, descuentos y nuevos productos.")
+            .setCancelable(false)
             .setPositiveButton("Permitir avisos") { _, _ ->
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                triggerSystemNotificationPermissionOrSettings()
             }
-            .setNegativeButton("Ahora no", null)
+            .setNegativeButton("Más tarde", null)
             .show()
+    }
+
+    private fun triggerSystemNotificationPermissionOrSettings() {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val alreadyGranted = ContextCompat.checkSelfPermission(
+                this,
+                Manifest.permission.POST_NOTIFICATIONS
+            ) == PackageManager.PERMISSION_GRANTED
+
+            val prefs = getSharedPreferences("alyshop_prefs", MODE_PRIVATE)
+            val permanentlyDenied = prefs.getBoolean("perm_permanently_denied", false)
+
+            if (!alreadyGranted && !permanentlyDenied) {
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+                return
+            }
+        }
+
+        // Si ya fue denegado antes en Android o desactivado en ajustes, abrir Ajustes de notificaciones de la app
+        openAppNotificationSettings()
+    }
+
+    private fun openAppNotificationSettings() {
+        try {
+            val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
+                    putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
+                }
+            } else {
+                Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS).apply {
+                    data = Uri.fromParts("package", packageName, null)
+                }
+            }
+            startActivity(intent)
+        } catch (_: Exception) {
+        }
     }
 
     private fun registerPushTokenIfAvailable() {
@@ -243,7 +304,9 @@ class MainActivity : AppCompatActivity() {
                     null
                 )
                 if (url != null && (url.contains("/checkout") || url.contains("/mi-cuenta"))) {
-                    registerPushTokenIfAvailable()
+                    if (hasNotificationPermissionGranted()) {
+                        registerPushTokenIfAvailable()
+                    }
                 }
                 if (!mainFrameError) {
                     offlineView.visibility = View.GONE
@@ -251,7 +314,10 @@ class MainActivity : AppCompatActivity() {
                     splashOverlay.animate()
                         .alpha(0f)
                         .setDuration(250)
-                        .withEndAction { splashOverlay.visibility = View.GONE }
+                        .withEndAction {
+                            splashOverlay.visibility = View.GONE
+                            suggestAndRequestNotificationPermission()
+                        }
                         .start()
                 }
             }
@@ -396,6 +462,7 @@ class MainActivity : AppCompatActivity() {
 
     override fun onSaveInstanceState(outState: Bundle) {
         super.onSaveInstanceState(outState)
+        outState.putBoolean("asked_this_session", askedThisSession)
         webView.saveState(outState)
     }
 
@@ -404,6 +471,27 @@ class MainActivity : AppCompatActivity() {
         fun openGoogleAuth(url: String) {
             runOnUiThread {
                 openInCustomTab(Uri.parse(url))
+            }
+        }
+
+        @JavascriptInterface
+        fun areNotificationsEnabled(): Boolean {
+            return hasNotificationPermissionGranted()
+        }
+
+        @JavascriptInterface
+        fun requestNotificationPermission() {
+            runOnUiThread {
+                if (hasNotificationPermissionGranted()) {
+                    registerPushTokenIfAvailable()
+                    Toast.makeText(
+                        this@MainActivity,
+                        "¡Las notificaciones ya están activadas! 🔔",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } else {
+                    triggerSystemNotificationPermissionOrSettings()
+                }
             }
         }
     }

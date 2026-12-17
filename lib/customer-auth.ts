@@ -6,6 +6,8 @@ declare global {
   interface Window {
     AlyshopNative?: {
       openGoogleAuth?: (url: string) => void;
+      areNotificationsEnabled?: () => boolean;
+      requestNotificationPermission?: () => void;
     };
   }
 }

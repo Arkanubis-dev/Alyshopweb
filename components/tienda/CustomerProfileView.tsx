@@ -18,6 +18,7 @@ import {
   Loader2,
   ArrowRight,
   ExternalLink,
+  Bell,
 } from "lucide-react";
 import {
   CustomerAccountState,
@@ -193,6 +194,34 @@ export function CustomerProfileView() {
           <span>Cerrar sesión</span>
         </button>
       </div>
+
+      {/* Control rápido de notificaciones dentro de la APK Android */}
+      {typeof window !== "undefined" && window.AlyshopNative?.requestNotificationPermission && (
+        <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-2xl bg-[#FCE4EF] text-[#F472A8] flex items-center justify-center shrink-0">
+              <Bell className="w-5 h-5" />
+            </div>
+            <div>
+              <p className="text-sm font-bold text-[#2E2A3B]">Avisos de promociones en tu celular</p>
+              <p className="text-xs text-[#7A7590]">
+                {window.AlyshopNative.areNotificationsEnabled?.()
+                  ? "Notificaciones activadas en este dispositivo."
+                  : "Activa las notificaciones para recibir ofertas exclusivas."}
+              </p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={() => window.AlyshopNative?.requestNotificationPermission?.()}
+            className="px-4 py-2 rounded-xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs font-bold transition-colors cursor-pointer shrink-0"
+          >
+            {window.AlyshopNative.areNotificationsEnabled?.()
+              ? "Verificar permisos"
+              : "Activar notificaciones"}
+          </button>
+        </div>
+      )}
 
       {/* Formulario de datos personales y entrega */}
       <form
