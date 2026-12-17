@@ -6,4 +6,6 @@
     <string name="offline_title">Sin conexión a internet</string>
     <string name="offline_subtitle">Revisa tu Wi-Fi o datos móviles para ver los productos de alyshop.</string>
     <string name="retry_button">Intentar de nuevo</string>
+    <string name="notification_channel_id">alyshop_promos</string>
+    <string name="notification_channel_name">Promociones y Ofertas</string>
 </resources>

@@ -1,10 +1,13 @@
 package co.alyshop.app
 
+import android.Manifest
 import android.annotation.SuppressLint
 import android.content.ActivityNotFoundException
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.view.View
 import android.webkit.CookieManager
@@ -21,12 +24,15 @@ import android.widget.ProgressBar
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AlertDialog
 import androidx.appcompat.app.AppCompatActivity
 import androidx.browser.customtabs.CustomTabColorSchemeParams
 import androidx.browser.customtabs.CustomTabsIntent
 import androidx.core.content.ContextCompat
 import androidx.swiperefreshlayout.widget.SwipeRefreshLayout
 import com.google.android.material.button.MaterialButton
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
 
 class MainActivity : AppCompatActivity() {
 
@@ -49,6 +55,14 @@ class MainActivity : AppCompatActivity() {
         filePathCallback = null
     }
 
+    private val notificationPermissionLauncher = registerForActivityResult(
+        ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            registerPushTokenIfAvailable()
+        }
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
@@ -67,13 +81,17 @@ class MainActivity : AppCompatActivity() {
             webView.reload()
         }
 
+        AlyshopMessagingService.ensureNotificationChannel(this)
         setupSwipeRefresh()
         setupWebView()
         setupBackNavigation()
 
         val initialAuthUrl = resolveAuthDeepLinkUrl(intent)
+        val initialNotifUrl = resolveNotificationTargetUrl(intent)
         if (initialAuthUrl != null) {
             webView.loadUrl(initialAuthUrl)
+        } else if (initialNotifUrl != null) {
+            webView.loadUrl(initialNotifUrl)
         } else if (savedInstanceState != null) {
             webView.restoreState(savedInstanceState)
             hasLoadedOnce = true
@@ -81,6 +99,8 @@ class MainActivity : AppCompatActivity() {
         } else {
             webView.loadUrl(getString(R.string.store_url))
         }
+
+        suggestAndRequestNotificationPermission()
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -91,7 +111,65 @@ class MainActivity : AppCompatActivity() {
             mainFrameError = false
             offlineView.visibility = View.GONE
             webView.loadUrl(callbackUrl)
+            return
         }
+
+        val notifUrl = resolveNotificationTargetUrl(intent)
+        if (notifUrl != null) {
+            mainFrameError = false
+            offlineView.visibility = View.GONE
+            webView.loadUrl(notifUrl)
+        }
+    }
+
+    private fun suggestAndRequestNotificationPermission() {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
+            registerPushTokenIfAvailable()
+            return
+        }
+
+        val alreadyGranted = ContextCompat.checkSelfPermission(
+            this,
+            Manifest.permission.POST_NOTIFICATIONS
+        ) == PackageManager.PERMISSION_GRANTED
+
+        if (alreadyGranted) {
+            registerPushTokenIfAvailable()
+            return
+        }
+
+        val prefs = getSharedPreferences("alyshop_prefs", MODE_PRIVATE)
+        val alreadyAsked = prefs.getBoolean("asked_notifications", false)
+        if (alreadyAsked) return
+
+        prefs.edit().putBoolean("asked_notifications", true).apply()
+
+        AlertDialog.Builder(this)
+            .setTitle("¡Activa nuestras promociones!")
+            .setMessage("Permite las notificaciones de alyshop para recibir avisos cuando haya artículos en promoción y descuentos especiales.")
+            .setPositiveButton("Permitir avisos") { _, _ ->
+                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            }
+            .setNegativeButton("Ahora no", null)
+            .show()
+    }
+
+    private fun registerPushTokenIfAvailable() {
+        try {
+            if (FirebaseApp.getApps(this).isEmpty()) return
+            FirebaseMessaging.getInstance().token.addOnSuccessListener { token ->
+                AlyshopMessagingService.syncTokenToServer(applicationContext, token)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    private fun resolveNotificationTargetUrl(intent: Intent?): String? {
+        val raw = intent?.getStringExtra(AlyshopMessagingService.EXTRA_TARGET_URL)
+            ?: intent?.getStringExtra("url")
+            ?: return null
+        val path = if (raw.startsWith("/")) raw else "/$raw"
+        return "https://alyshopweb.vercel.app$path"
     }
 
     private fun resolveAuthDeepLinkUrl(intent: Intent?): String? {
@@ -163,6 +241,9 @@ class MainActivity : AppCompatActivity() {
                     "document.documentElement.style.overflowX='clip';document.documentElement.style.maxWidth='100%';document.body.style.overflowX='clip';document.body.style.maxWidth='100%';",
                     null
                 )
+                if (url != null && (url.contains("/checkout") || url.contains("/mi-cuenta"))) {
+                    registerPushTokenIfAvailable()
+                }
                 if (!mainFrameError) {
                     offlineView.visibility = View.GONE
                     hasLoadedOnce = true
@@ -215,7 +296,6 @@ class MainActivity : AppCompatActivity() {
                     return true
                 }
 
-                // OAuth de Google debe abrirse en Chrome Custom Tabs (Google bloquea WebViews embebidos)
                 if (host == "accounts.google.com" || (host.endsWith(".supabase.co") && path.contains("/auth/v1/authorize"))) {
                     openInCustomTab(uri)
                     return true
