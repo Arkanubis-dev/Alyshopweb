@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "945916734416",
+    "project_id": "alyshop-54597",
+    "storage_bucket": "alyshop-54597.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:945916734416:android:d7f40b17da38c1870de7d5",
+        "android_client_info": {
+          "package_name": "co.alyshop.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyB-Ks-cl7BegfTJTdBx__S5XUQ0BxC9MOg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
