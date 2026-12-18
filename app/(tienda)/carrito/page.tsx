@@ -4,9 +4,13 @@ import { PersonalizedRecommendations } from "@/components/tienda/PersonalizedRec
 import { getProductsByCategory } from "@/lib/supabase/queries";
 
 export const metadata: Metadata = {
-  title: "Mi Carrito de Compras | alyshop Colombia",
+  title: "Mi Carrito de Compras",
   description:
     "Revisa los productos en tu carrito y continúa con tu pedido por WhatsApp en alyshop.",
+  robots: {
+    index: false,
+    follow: true,
+  },
 };
 
 export default async function CartPage() {

@@ -4,8 +4,12 @@ import { Loader2 } from "lucide-react";
 import { CustomerProfileView } from "@/components/tienda/CustomerProfileView";
 
 export const metadata: Metadata = {
-  title: "Mi Cuenta | alyshop Colombia",
+  title: "Mi Cuenta",
   description: "Administra tu perfil de compras, dirección de entrega y pedidos en alyshop.",
+  robots: {
+    index: false,
+    follow: false,
+  },
 };
 
 export default function MiCuentaPage() {

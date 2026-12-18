@@ -1,89 +1,85 @@
 import { MetadataRoute } from "next";
-import { getCategories, getProductsByCategory } from "@/lib/supabase/queries";
+import { getAllActiveProducts, getCategories } from "@/lib/supabase/queries";
 import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const baseUrl = getPublicSiteUrl();
+  const now = new Date();
 
-  // Base static routes
   const staticRoutes: MetadataRoute.Sitemap = [
     {
       url: baseUrl,
-      lastModified: new Date(),
+      lastModified: now,
       changeFrequency: "daily",
       priority: 1.0,
     },
     {
       url: `${baseUrl}/categoria/todos`,
-      lastModified: new Date(),
+      lastModified: now,
       changeFrequency: "daily",
       priority: 0.9,
     },
     {
-      url: `${baseUrl}/buscar`,
-      lastModified: new Date(),
-      changeFrequency: "weekly",
-      priority: 0.7,
-    },
-    {
-      url: `${baseUrl}/favoritos`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/carrito`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.5,
-    },
-    {
       url: `${baseUrl}/preguntas-frecuentes`,
-      lastModified: new Date(),
+      lastModified: now,
+      changeFrequency: "monthly",
+      priority: 0.6,
+    },
+    {
+      url: `${baseUrl}/soporte`,
+      lastModified: now,
       changeFrequency: "monthly",
       priority: 0.6,
     },
     {
       url: `${baseUrl}/privacidad`,
-      lastModified: new Date(),
+      lastModified: now,
       changeFrequency: "monthly",
-      priority: 0.5,
-    },
-    {
-      url: `${baseUrl}/soporte`,
-      lastModified: new Date(),
-      changeFrequency: "monthly",
-      priority: 0.6,
+      priority: 0.4,
     },
     {
       url: `${baseUrl}/terminos`,
-      lastModified: new Date(),
+      lastModified: now,
       changeFrequency: "monthly",
-      priority: 0.5,
+      priority: 0.4,
     },
   ];
 
   try {
-    const [categories, { products }] = await Promise.all([
+    const [categories, { products, isLive }] = await Promise.all([
       getCategories(),
-      getProductsByCategory("todos"),
+      getAllActiveProducts(),
     ]);
 
-    const categoryRoutes: MetadataRoute.Sitemap = categories.map((cat) => ({
-      url: `${baseUrl}/categoria/${cat.slug}`,
-      lastModified: new Date(),
-      changeFrequency: "daily",
-      priority: 0.8,
-    }));
+    const seenCategorySlugs = new Set<string>(["todos"]);
+    const categoryRoutes: MetadataRoute.Sitemap = categories
+      .filter((cat) => {
+        if (!cat.slug || seenCategorySlugs.has(cat.slug)) return false;
+        seenCategorySlugs.add(cat.slug);
+        return cat.is_active !== false;
+      })
+      .map((cat) => ({
+        url: `${baseUrl}/categoria/${cat.slug}`,
+        lastModified: now,
+        changeFrequency: "daily",
+        priority: 0.85,
+      }));
 
-    const productRoutes: MetadataRoute.Sitemap = products.map((prod) => ({
-      url: `${baseUrl}/producto/${prod.slug}`,
-      lastModified: new Date(prod.created_at || Date.now()),
-      changeFrequency: "weekly",
-      priority: 0.8,
-    }));
+    const seenProductSlugs = new Set<string>();
+    const productRoutes: MetadataRoute.Sitemap = (isLive ? products : [])
+      .filter((prod) => {
+        if (!prod.slug || seenProductSlugs.has(prod.slug)) return false;
+        seenProductSlugs.add(prod.slug);
+        return prod.is_active !== false;
+      })
+      .map((prod) => ({
+        url: `${baseUrl}/producto/${prod.slug}`,
+        lastModified: new Date(prod.created_at || now),
+        changeFrequency: "weekly",
+        priority: 0.8,
+      }));
 
     return [...staticRoutes, ...categoryRoutes, ...productRoutes];
   } catch (err) {

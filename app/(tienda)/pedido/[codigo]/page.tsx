@@ -17,8 +17,12 @@ export async function generateMetadata({
 }: OrderPageProps): Promise<Metadata> {
   const { codigo } = await params;
   return {
-    title: `Factura / Pedido ${codigo} | alyshop Colombia`,
+    title: `Factura / Pedido ${codigo}`,
     description: `Detalles y resumen del pedido ${codigo} en alyshop.`,
+    robots: {
+      index: false,
+      follow: false,
+    },
   };
 }
 

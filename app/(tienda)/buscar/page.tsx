@@ -11,8 +11,12 @@ export async function generateMetadata({
 }: SearchPageProps): Promise<Metadata> {
   const { q = "" } = await searchParams;
   return {
-    title: q ? `Búsqueda: "${q}" | alyshop` : "Buscar productos | alyshop",
+    title: q ? `Búsqueda: "${q}"` : "Buscar productos",
     description: `Encuentra ${q || "artículos"} al mejor precio en alyshop Colombia.`,
+    robots: {
+      index: false,
+      follow: true,
+    },
   };
 }
 
