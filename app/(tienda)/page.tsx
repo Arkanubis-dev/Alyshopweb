@@ -1,3 +1,4 @@
+import type { Metadata } from "next";
 import {
   getCategories,
   getFeaturedProducts,
@@ -17,6 +18,12 @@ import { FlashDealsSection } from "@/components/tienda/FlashDealsSection";
 import { PersonalizedRecommendations } from "@/components/tienda/PersonalizedRecommendations";
 
 export const revalidate = 60; // ISR cache revalidation every 60 seconds
+
+export const metadata: Metadata = {
+  alternates: {
+    canonical: "/",
+  },
+};
 
 export default async function HomePage() {
   // Fetch real data from Supabase (or automatic mock fallback if no credentials yet)

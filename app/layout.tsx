@@ -50,9 +50,6 @@ export const metadata: Metadata = {
   creator: "alyshop",
   publisher: "alyshop",
   applicationName: "alyshop",
-  alternates: {
-    canonical: "/",
-  },
   openGraph: {
     type: "website",
     locale: "es_CO",
