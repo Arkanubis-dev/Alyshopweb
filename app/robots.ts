@@ -12,6 +12,7 @@ export default function robots(): MetadataRoute.Robots {
           "/",
           "/categoria/",
           "/producto/",
+          "/feed/",
           "/preguntas-frecuentes",
           "/soporte",
           "/privacidad",
