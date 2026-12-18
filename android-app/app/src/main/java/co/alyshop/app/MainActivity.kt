@@ -370,7 +370,8 @@ class MainActivity : AppCompatActivity() {
 
                 if (scheme == "http" || scheme == "https") {
                     val storeHost = getString(R.string.store_host).lowercase()
-                    if (host == storeHost || host.endsWith(".supabase.co")) {
+                    val bareHost = storeHost.removePrefix("www.")
+                    if (host == storeHost || host == bareHost || host == "www.$bareHost" || host.endsWith(".supabase.co")) {
                         return false
                     }
                     openExternalUri(uri)
