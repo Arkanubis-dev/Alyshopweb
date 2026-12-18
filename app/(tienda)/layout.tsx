@@ -5,6 +5,8 @@ import { MobileBottomNav } from "@/components/tienda/MobileBottomNav";
 import { WhatsAppFloatingButton } from "@/components/tienda/WhatsAppFloatingButton";
 import { CategoryWatermarks } from "@/components/tienda/CategoryWatermarks";
 import { CartAbandonedSync } from "@/components/tienda/CartAbandonedSync";
+import { ChristmasDecor } from "@/components/tienda/ChristmasDecor";
+import { ChristmasMusicPlayer } from "@/components/tienda/ChristmasMusicPlayer";
 import { getAdminSettingsAction } from "@/app/actions/settings";
 import { getCategories } from "@/lib/supabase/queries";
 
@@ -41,6 +43,8 @@ export default async function TiendaLayout({
         <BottomValueStrip />
         <Footer categories={activeCategories} />
         <WhatsAppFloatingButton />
+        <ChristmasMusicPlayer />
+        <ChristmasDecor />
         <MobileBottomNav categories={activeCategories} />
         <CartAbandonedSync />
       </div>

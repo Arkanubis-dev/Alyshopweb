@@ -17,6 +17,7 @@ import { MiniCartCard } from "@/components/tienda/MiniCartCard";
 import { PromoBannerCard } from "@/components/tienda/PromoBannerCard";
 import { FlashDealsSection } from "@/components/tienda/FlashDealsSection";
 import { PersonalizedRecommendations } from "@/components/tienda/PersonalizedRecommendations";
+import { ChristmasWelcomeStrip } from "@/components/tienda/ChristmasWelcomeStrip";
 
 export const revalidate = 60; // ISR cache revalidation every 60 seconds
 
@@ -111,6 +112,9 @@ export default async function HomePage() {
 
           {/* a) Banner Hero Carousel */}
           <HeroCarousel slides={orderedBanners} />
+
+          {/* a.1) Toque Navideño Alyshop con Muñequitos 3D */}
+          <ChristmasWelcomeStrip />
 
           {/* b) Fila de Categorías Circulares */}
           <CategoryPills categories={categories} />
