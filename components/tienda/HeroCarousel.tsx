@@ -75,17 +75,28 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             <div className="absolute -bottom-16 -left-12 w-56 h-56 rounded-full bg-[#6D4BB8]/12 blur-3xl pointer-events-none" />
 
             <div className="relative z-10 grid grid-cols-1 md:grid-cols-12 gap-4 md:gap-7 items-center p-4 sm:p-6 md:p-8 lg:p-9">
-              {/* Image Panel: visible on BOTH mobile (top) & desktop (right), never cropped aggressively */}
+              {/* Image Panel: visible on BOTH mobile (top) & desktop (right), blended with ambient color backdrop (zero white frame) */}
               {currentSlide.image_url && (
                 <div className="md:order-2 md:col-span-5 w-full">
-                  <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] md:aspect-[4/3] lg:h-[300px] lg:aspect-auto rounded-2xl overflow-hidden bg-white/85 shadow-sm border border-white/80 group">
+                  <div className="relative w-full aspect-[16/10] sm:aspect-[16/9] md:aspect-[4/3] lg:h-[300px] lg:aspect-auto rounded-2xl overflow-hidden shadow-sm group">
+                    {/* Blurred ambient backdrop using the banner's own colors so vertical/square images blend naturally */}
+                    <Image
+                      src={currentSlide.image_url}
+                      alt=""
+                      aria-hidden="true"
+                      fill
+                      unoptimized={currentSlide.image_url.startsWith("data:")}
+                      className="object-cover scale-125 blur-2xl opacity-85 pointer-events-none select-none"
+                      sizes="(max-width: 768px) 100vw, 420px"
+                    />
+                    <div className="absolute inset-0 bg-gradient-to-t from-black/10 via-transparent to-white/5 pointer-events-none" />
                     <Image
                       src={currentSlide.image_url}
                       alt={currentSlide.title || "Anuncio destacado alyshop Colombia"}
                       fill
                       priority
                       unoptimized={currentSlide.image_url.startsWith("data:")}
-                      className="object-contain sm:object-cover p-1 sm:p-0 group-hover:scale-[1.03] transition-transform duration-500"
+                      className="relative z-10 object-contain group-hover:scale-[1.03] transition-transform duration-500 [mask-image:linear-gradient(to_right,transparent,black_10%,black_90%,transparent)]"
                       sizes="(max-width: 768px) 100vw, 420px"
                     />
                   </div>
@@ -145,24 +156,35 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             </div>
           </div>
         ) : (
-          /* Pure Image Banner: preserve full graphic cleanly without side cropping */
+          /* Pure Image Banner: preserve full graphic cleanly blended into ambient backdrop */
           <Link
             href={currentSlide.link || "/#productos-destacados"}
-            className={`relative block w-full aspect-[16/9] sm:aspect-[21/9] bg-gradient-to-r ${currentSlide.bg_gradient} group`}
+            className={`relative block w-full aspect-[16/9] sm:aspect-[21/9] overflow-hidden bg-gradient-to-r ${currentSlide.bg_gradient} group`}
           >
             {currentSlide.image_url && (
-              <Image
-                src={currentSlide.image_url}
-                alt={
-                  currentSlide.title ||
-                  "Promociones de papelería kawaii, cosméticos, perfumes y regalos en alyshop Colombia"
-                }
-                fill
-                priority
-                unoptimized={currentSlide.image_url.startsWith("data:")}
-                className="object-contain sm:object-cover group-hover:scale-[1.02] transition-transform duration-500"
-                sizes="(max-width: 1024px) 100vw, 1200px"
-              />
+              <>
+                <Image
+                  src={currentSlide.image_url}
+                  alt=""
+                  aria-hidden="true"
+                  fill
+                  unoptimized={currentSlide.image_url.startsWith("data:")}
+                  className="object-cover scale-125 blur-2xl opacity-85 pointer-events-none select-none"
+                  sizes="(max-width: 1024px) 100vw, 1200px"
+                />
+                <Image
+                  src={currentSlide.image_url}
+                  alt={
+                    currentSlide.title ||
+                    "Promociones de papelería kawaii, cosméticos, perfumes y regalos en alyshop Colombia"
+                  }
+                  fill
+                  priority
+                  unoptimized={currentSlide.image_url.startsWith("data:")}
+                  className="relative z-10 object-contain group-hover:scale-[1.02] transition-transform duration-500"
+                  sizes="(max-width: 1024px) 100vw, 1200px"
+                />
+              </>
             )}
           </Link>
         )}
