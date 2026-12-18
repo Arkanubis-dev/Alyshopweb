@@ -5,6 +5,8 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ProductReview } from "@/types";
 import { sendNewReviewAdminEmail } from "@/lib/email";
+import { checkIsAdmin, requireAdmin } from "./auth";
+import { recordAdminAuditLog } from "@/lib/audit-log";
 import {
   detectSafeImageType,
   isTrustedSupabaseProductImageUrl,
@@ -15,19 +17,27 @@ function mapDbReview(row: Record<string, unknown>): ProductReview {
   const photos = Array.isArray(row.photo_urls)
     ? row.photo_urls.filter((u): u is string => typeof u === "string")
     : [];
+  const productRel = row.products as { name?: unknown; slug?: unknown } | null | undefined;
 
   return {
     id: String(row.id),
     product_id: String(row.product_id),
+    product_name:
+      typeof productRel?.name === "string" ? productRel.name : undefined,
+    product_slug:
+      typeof productRel?.slug === "string" ? productRel.slug : undefined,
     order_id: row.order_id ? String(row.order_id) : undefined,
     order_code: row.order_code ? String(row.order_code) : undefined,
     user_id: row.user_id ? String(row.user_id) : undefined,
     customer_name: String(row.customer_name || "Cliente alyshop"),
+    customer_email: row.customer_email ? String(row.customer_email) : undefined,
     rating: Math.min(5, Math.max(1, Number(row.rating) || 5)),
     comment: String(row.comment || ""),
     photo_urls: photos,
     is_verified_purchase: row.is_verified_purchase !== false,
     is_approved: row.is_approved !== false,
+    admin_reply: row.admin_reply ? String(row.admin_reply) : undefined,
+    replied_at: row.replied_at ? String(row.replied_at) : undefined,
     created_at: String(row.created_at || new Date().toISOString()),
   };
 }
@@ -460,9 +470,164 @@ export async function submitProductReviewAction({
     revalidatePath(`/producto/${productSlug}`);
   }
   revalidatePath("/");
+  revalidatePath("/admin/resenas");
 
   return {
     success: true,
     review: mapDbReview(inserted as Record<string, unknown>),
   };
+}
+
+export async function getAllAdminReviewsAction(): Promise<{
+  reviews: ProductReview[];
+  error?: string;
+}> {
+  await requireAdmin();
+  try {
+    const admin = createAdminClient();
+    if (!admin) return { reviews: [] };
+
+    const { data, error } = await admin
+      .from("product_reviews")
+      .select("*, products(name, slug)")
+      .order("created_at", { ascending: false })
+      .limit(300);
+
+    if (error) {
+      return { reviews: [], error: error.message };
+    }
+
+    return {
+      reviews: (data || []).map((r) => mapDbReview(r as Record<string, unknown>)),
+    };
+  } catch (err) {
+    return {
+      reviews: [],
+      error: err instanceof Error ? err.message : "Error cargando reseñas",
+    };
+  }
+}
+
+export async function toggleReviewApprovalAction(
+  reviewId: string,
+  isApproved: boolean
+): Promise<{ success: boolean; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  const admin = createAdminClient();
+  if (!admin) return { success: false, error: "Supabase no configurado." };
+
+  const { data: reviewRow, error } = await admin
+    .from("product_reviews")
+    .update({ is_approved: isApproved })
+    .eq("id", reviewId)
+    .select("product_id, customer_name, products(slug)")
+    .single();
+
+  if (error || !reviewRow) {
+    return { success: false, error: error?.message || "Reseña no encontrada." };
+  }
+
+  await recalculateProductRating(String(reviewRow.product_id));
+  await recordAdminAuditLog({
+    action: isApproved ? "Aprobación de reseña" : "Ocultamiento de reseña",
+    entity_type: "resena",
+    entity_id: reviewId,
+    details: `Reseña de ${String(reviewRow.customer_name || "cliente")} ${isApproved ? "aprobada" : "ocultada"}`,
+  });
+
+  const slug = (reviewRow.products as { slug?: string } | null)?.slug;
+  if (slug) revalidatePath(`/producto/${slug}`);
+  revalidatePath("/admin/resenas");
+  revalidatePath("/");
+  return { success: true };
+}
+
+export async function replyToReviewAction(
+  reviewId: string,
+  replyText: string
+): Promise<{ success: boolean; repliedAt?: string; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  const admin = createAdminClient();
+  if (!admin) return { success: false, error: "Supabase no configurado." };
+
+  const clean = replyText.trim();
+  const repliedAt = clean ? new Date().toISOString() : null;
+
+  const { data: updated, error } = await admin
+    .from("product_reviews")
+    .update({
+      admin_reply: clean || null,
+      replied_at: repliedAt,
+    })
+    .eq("id", reviewId)
+    .select("customer_name, products(slug)")
+    .single();
+
+  if (error) {
+    const needsSql = error.message?.includes("admin_reply");
+    return {
+      success: false,
+      error: needsSql
+        ? "Falta ejecutar supabase/migration_admin_suite.sql en Supabase para guardar respuestas."
+        : error.message,
+    };
+  }
+
+  await recordAdminAuditLog({
+    action: clean ? "Respuesta a reseña" : "Respuesta eliminada en reseña",
+    entity_type: "resena",
+    entity_id: reviewId,
+    details: `Reseña de ${String(updated?.customer_name || "cliente")}`,
+  });
+
+  const slug = (updated?.products as { slug?: string } | null)?.slug;
+  if (slug) revalidatePath(`/producto/${slug}`);
+  revalidatePath("/admin/resenas");
+  return { success: true, repliedAt: repliedAt || undefined };
+}
+
+export async function deleteAdminReviewAction(
+  reviewId: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  const admin = createAdminClient();
+  if (!admin) return { success: false, error: "Supabase no configurado." };
+
+  const { data: existing } = await admin
+    .from("product_reviews")
+    .select("product_id, customer_name, products(slug)")
+    .eq("id", reviewId)
+    .maybeSingle();
+
+  const { error } = await admin
+    .from("product_reviews")
+    .delete()
+    .eq("id", reviewId);
+
+  if (error) {
+    return { success: false, error: error.message };
+  }
+
+  if (existing?.product_id) {
+    await recalculateProductRating(String(existing.product_id));
+  }
+
+  await recordAdminAuditLog({
+    action: "Eliminación de reseña",
+    entity_type: "resena",
+    entity_id: reviewId,
+    details: `Se eliminó la reseña de ${String(existing?.customer_name || "cliente")}`,
+  });
+
+  const slug = (existing?.products as { slug?: string } | null)?.slug;
+  if (slug) revalidatePath(`/producto/${slug}`);
+  revalidatePath("/admin/resenas");
+  revalidatePath("/");
+  return { success: true };
 }

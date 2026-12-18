@@ -45,16 +45,85 @@ export interface Product {
 export interface ProductReview {
   id: string;
   product_id: string;
+  product_name?: string;
+  product_slug?: string;
   order_id?: string;
   order_code?: string;
   user_id?: string;
   customer_name: string;
+  customer_email?: string;
   rating: number;
   comment: string;
   photo_urls: string[];
   is_verified_purchase: boolean;
   is_approved: boolean;
+  admin_reply?: string;
+  replied_at?: string;
   created_at: string;
+}
+
+export interface BetaTesterRecord {
+  id: string;
+  name: string;
+  email: string;
+  phone?: string;
+  device_note?: string;
+  status: "pendiente" | "invitado" | "activo";
+  notes?: string;
+  created_at: string;
+  invited_at?: string;
+}
+
+export interface SupplierRecord {
+  id: string;
+  name: string;
+  contact_name?: string;
+  phone?: string;
+  email?: string;
+  city?: string;
+  notes?: string;
+  created_at: string;
+}
+
+export interface AdminAuditEntry {
+  id: string;
+  action: string;
+  entity_type: "pedido" | "inventario" | "producto" | "resena" | "beta_tester" | "sistema";
+  entity_id?: string;
+  details: string;
+  created_at: string;
+}
+
+export interface AdminShellData {
+  badges: {
+    pendingOrders: number;
+    lowStockCount: number;
+    pendingCarts: number;
+    unansweredReviews: number;
+    pendingBetaTesters: number;
+  };
+  quickOrders: {
+    id: string;
+    code: string;
+    customer_name: string;
+    customer_phone: string;
+    total: number;
+    status: OrderStatus;
+  }[];
+  quickProducts: {
+    id: string;
+    name: string;
+    sku?: string;
+    stock: number;
+    price: number;
+  }[];
+  quickCustomers: {
+    id: string;
+    name: string;
+    id_number: string;
+    phone: string;
+    email: string;
+  }[];
 }
 
 export interface Coupon {

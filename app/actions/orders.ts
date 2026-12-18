@@ -9,6 +9,7 @@ import { updateProductStockAction } from "./inventory";
 import { getAllAdminProducts } from "./products";
 import { recordOrderCustomerInternal } from "@/lib/customers-service";
 import { checkIsAdmin, requireAdmin } from "./auth";
+import { recordAdminAuditLog } from "@/lib/audit-log";
 import {
   sendNewOrderEmails,
   sendOrderDeletedAdminEmail,
@@ -58,6 +59,9 @@ export async function getAllAdminOrdersAction(): Promise<Order[]> {
             internal_notes: d.internal_notes,
             created_at: d.created_at,
             parent_order_code: d.parent_order_code || undefined,
+            coupon_code: d.coupon_code || undefined,
+            discount_amount:
+              d.discount_amount != null ? Number(d.discount_amount) : undefined,
             order_items: (d.order_items || []).map((i: any) => ({
               id: i.id,
               order_id: i.order_id,
@@ -205,6 +209,12 @@ export async function updateOrderStatusAction(
     fallbackOrders.set(order.code, order);
 
     await sendOrderStatusChangedEmails(order, oldStatus, newStatus);
+    await recordAdminAuditLog({
+      action: `Cambio de estado: ${oldStatus} → ${newStatus}`,
+      entity_type: "pedido",
+      entity_id: order.code,
+      details: `Pedido ${order.code} (${order.customer_name}) pasó de ${oldStatus} a ${newStatus}`,
+    });
 
     revalidatePath("/admin/pedidos");
     revalidatePath("/admin/inventario");
@@ -460,6 +470,12 @@ export async function deleteOrderAction(
       customer_phone: order?.customer_phone,
       total: order?.total,
       status: order?.status,
+    });
+    await recordAdminAuditLog({
+      action: "Eliminación de pedido",
+      entity_type: "pedido",
+      entity_id: order?.code || orderId,
+      details: `Se eliminó el pedido ${order?.code || orderId} (${order?.customer_name || "sin cliente"})`,
     });
 
     revalidatePath("/admin/pedidos");

@@ -2,10 +2,11 @@
 
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { InventoryMovement } from "@/types";
+import { InventoryMovement, SupplierRecord } from "@/types";
 import { getAllAdminProducts } from "./products";
 import { sendLowStockAlertEmail } from "@/lib/email";
 import { checkIsAdmin, requireAdmin } from "./auth";
+import { recordAdminAuditLog } from "@/lib/audit-log";
 
 // Fallback in-memory movements store
 const globalForMovements = global as unknown as { adminMovements: InventoryMovement[] };
@@ -151,4 +152,202 @@ export async function updateProductStockAction(
     console.error("Error updating stock:", err);
     return { success: false, error: err.message || "Error al actualizar stock" };
   }
+}
+
+const SUPPLIERS_SETTINGS_KEY = "admin_suppliers";
+
+export async function batchUpdateProductStockAction(
+  updates: { productId: string; newStock: number; reason?: string }[]
+): Promise<{ success: boolean; updatedCount?: number; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  if (!updates || updates.length === 0) {
+    return { success: false, error: "No hay cambios de conteo para guardar." };
+  }
+
+  let updatedCount = 0;
+  for (const item of updates) {
+    const safeStock = Math.max(0, Math.floor(Number(item.newStock) || 0));
+    const res = await updateProductStockAction(
+      item.productId,
+      safeStock,
+      item.reason || "Conteo físico masivo de bodega",
+      "ajuste"
+    );
+    if (res.success) updatedCount++;
+  }
+
+  await recordAdminAuditLog({
+    action: "Conteo físico masivo",
+    entity_type: "inventario",
+    details: `Se actualizaron ${updatedCount} productos en conteo físico`,
+  });
+
+  return { success: true, updatedCount };
+}
+
+export async function updateProductCostQuickAction(
+  productId: string,
+  newCost: number
+): Promise<{ success: boolean; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  const safeCost = Math.max(0, Math.round(Number(newCost) || 0));
+  const supabase = createAdminClient();
+  if (supabase) {
+    const { error } = await supabase
+      .from("products")
+      .update({ cost: safeCost })
+      .eq("id", productId);
+    if (error) return { success: false, error: error.message };
+  }
+
+  await recordAdminAuditLog({
+    action: "Actualización de costo",
+    entity_type: "producto",
+    entity_id: productId,
+    details: `Costo unitario actualizado a $${safeCost.toLocaleString("es-CO")}`,
+  });
+
+  revalidatePath("/admin/inventario");
+  revalidatePath("/admin/productos");
+  revalidatePath("/admin");
+  return { success: true };
+}
+
+export async function getSuppliersAction(): Promise<SupplierRecord[]> {
+  await requireAdmin();
+  try {
+    const admin = createAdminClient();
+    if (!admin) return [];
+    const { data } = await admin
+      .from("settings")
+      .select("value")
+      .eq("key", SUPPLIERS_SETTINGS_KEY)
+      .maybeSingle();
+
+    const list = (data?.value as { suppliers?: SupplierRecord[] } | null)?.suppliers;
+    return Array.isArray(list) ? list : [];
+  } catch {
+    return [];
+  }
+}
+
+export async function saveSupplierAction(input: {
+  name: string;
+  contact_name?: string;
+  phone?: string;
+  email?: string;
+  city?: string;
+  notes?: string;
+}): Promise<{ success: boolean; supplier?: SupplierRecord; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  if (!input.name?.trim()) {
+    return { success: false, error: "El nombre del proveedor es obligatorio." };
+  }
+  const admin = createAdminClient();
+  if (!admin) return { success: false, error: "Supabase no configurado." };
+
+  const current = await getSuppliersAction();
+  const created: SupplierRecord = {
+    id: `sup-${Date.now()}`,
+    name: input.name.trim(),
+    contact_name: input.contact_name?.trim() || undefined,
+    phone: input.phone?.trim() || undefined,
+    email: input.email?.trim() || undefined,
+    city: input.city?.trim() || undefined,
+    notes: input.notes?.trim() || undefined,
+    created_at: new Date().toISOString(),
+  };
+
+  const { error } = await admin.from("settings").upsert(
+    {
+      key: SUPPLIERS_SETTINGS_KEY,
+      value: { suppliers: [created, ...current] },
+    },
+    { onConflict: "key" }
+  );
+
+  if (error) return { success: false, error: error.message };
+
+  await recordAdminAuditLog({
+    action: "Registro de proveedor",
+    entity_type: "inventario",
+    entity_id: created.id,
+    details: `Proveedor "${created.name}" registrado`,
+  });
+
+  revalidatePath("/admin/inventario");
+  return { success: true, supplier: created };
+}
+
+export async function deleteSupplierAction(
+  supplierId: string
+): Promise<{ success: boolean; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  const admin = createAdminClient();
+  if (!admin) return { success: false, error: "Supabase no configurado." };
+
+  const current = await getSuppliersAction();
+  const updated = current.filter((s) => s.id !== supplierId);
+
+  const { error } = await admin.from("settings").upsert(
+    {
+      key: SUPPLIERS_SETTINGS_KEY,
+      value: { suppliers: updated },
+    },
+    { onConflict: "key" }
+  );
+
+  if (error) return { success: false, error: error.message };
+  revalidatePath("/admin/inventario");
+  return { success: true };
+}
+
+export async function registerPurchaseRestockAction(input: {
+  productId: string;
+  quantity: number;
+  unitCost?: number;
+  supplierName?: string;
+  notes?: string;
+}): Promise<{ success: boolean; newStock?: number; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+  const qty = Math.max(1, Math.floor(Number(input.quantity) || 0));
+  const products = await getAllAdminProducts();
+  const product = products.find((p) => p.id === input.productId);
+  if (!product) return { success: false, error: "Producto no encontrado." };
+
+  const nextStock = product.stock + qty;
+  const reasonParts = [`Reposición +${qty} un.`];
+  if (input.supplierName?.trim()) reasonParts.push(`Proveedor: ${input.supplierName.trim()}`);
+  if (input.notes?.trim()) reasonParts.push(input.notes.trim());
+
+  const stockRes = await updateProductStockAction(
+    input.productId,
+    nextStock,
+    reasonParts.join(" • "),
+    "entrada"
+  );
+  if (!stockRes.success) return stockRes;
+
+  if (input.unitCost != null && input.unitCost > 0) {
+    await updateProductCostQuickAction(input.productId, input.unitCost);
+  }
+
+  await recordAdminAuditLog({
+    action: "Compra / Reposición de stock",
+    entity_type: "inventario",
+    entity_id: product.id,
+    details: `${product.name}: +${qty} un. (nuevo stock: ${nextStock})${input.supplierName ? ` • ${input.supplierName}` : ""}`,
+  });
+
+  return { success: true, newStock: nextStock };
 }

@@ -34,6 +34,7 @@ import {
   ArrowUpRight,
   ArrowDownLeft,
   Undo2,
+  Download,
 } from "lucide-react";
 import { Order, OrderStatus, Product } from "@/types";
 import { formatCOP } from "@/lib/utils";
@@ -254,6 +255,65 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
     }
     return true;
   });
+
+  const handleExportOrdersCSV = () => {
+    const headers = [
+      "Codigo",
+      "Fecha",
+      "Estado",
+      "Cliente",
+      "Celular",
+      "Correo",
+      "Cedula",
+      "Ciudad",
+      "Barrio",
+      "Direccion",
+      "MetodoEntrega",
+      "Subtotal",
+      "Cupon",
+      "Descuento",
+      "Flete",
+      "Total",
+      "Productos",
+    ];
+    const esc = (v: unknown) => `"${String(v ?? "").replace(/"/g, '""')}"`;
+    const rows = filteredOrders.map((o) =>
+      [
+        esc(o.code),
+        esc(new Date(o.created_at).toLocaleDateString("es-CO")),
+        esc(o.status),
+        esc(o.customer_name),
+        esc(o.customer_phone),
+        esc(o.customer_email || ""),
+        esc(o.customer_id_number || ""),
+        esc(o.city),
+        esc(o.neighborhood),
+        esc(o.address),
+        esc(o.delivery_method),
+        o.subtotal,
+        esc(o.coupon_code || ""),
+        o.discount_amount || 0,
+        o.shipping_cost,
+        o.total,
+        esc(
+          (o.order_items || [])
+            .map((it) => `${it.product_name} x${it.quantity}`)
+            .join(" | ")
+        ),
+      ].join(",")
+    );
+    const csv = "\uFEFF" + [headers.join(","), ...rows].join("\n");
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = `pedidos_alyshop_${new Date().toISOString().split("T")[0]}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
+    showToast(`Exportados ${filteredOrders.length} pedidos a CSV`);
+  };
 
   // Pagination State
   const [currentPage, setCurrentPage] = useState(1);
@@ -703,6 +763,14 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
           <div className="text-xs font-semibold px-3 py-2 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] text-[#6D4BB8]">
             Total pedidos: <strong>{orders.length}</strong>
           </div>
+          <button
+            type="button"
+            onClick={handleExportOrdersCSV}
+            className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-[#EEEAFB] hover:bg-[#E1D8F7] text-[#6D4BB8] text-xs font-extrabold transition-all cursor-pointer"
+          >
+            <Download className="w-4 h-4" />
+            <span>Exportar CSV</span>
+          </button>
           <button
             type="button"
             onClick={handleOpenCreateOrder}

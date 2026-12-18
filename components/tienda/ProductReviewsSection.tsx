@@ -472,6 +472,17 @@ export function ProductReviewsSection({
                   ))}
                 </div>
               )}
+
+              {rev.admin_reply && (
+                <div className="mt-2 p-3 rounded-xl bg-white border border-[#E6DCEB] space-y-1">
+                  <span className="text-[11px] font-extrabold text-[#6D4BB8] block">
+                    Respuesta de alyshop
+                  </span>
+                  <p className="text-xs text-[#2E2A3B] leading-relaxed">
+                    {rev.admin_reply}
+                  </p>
+                </div>
+              )}
             </div>
           ))}
         </div>

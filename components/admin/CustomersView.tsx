@@ -51,7 +51,13 @@ export function CustomersView({
   const [customers, setCustomers] = useState<Customer[]>(initialCustomers);
   const [search, setSearch] = useState("");
   const [filterType, setFilterType] = useState<
-    "todos" | "nuevos" | "recurrentes" | "con_correo" | "con_celular"
+    | "todos"
+    | "nuevos"
+    | "recurrentes"
+    | "vip"
+    | "en_riesgo"
+    | "con_correo"
+    | "con_celular"
   >("todos");
   const [sortBy, setSortBy] = useState<
     "recientes" | "antiguos" | "mayor_compras" | "mas_pedidos" | "alfabetico"
@@ -100,6 +106,7 @@ export function CustomersView({
   const [copiedType, setCopiedType] = useState<"emails" | "phones" | null>(null);
 
   // Pagination
+  const [nowMs] = useState<number>(() => Date.now());
   const [currentPage, setCurrentPage] = useState(1);
   const [pageSize, setPageSize] = useState<PageSizeOption>(10);
 
@@ -120,13 +127,57 @@ export function CustomersView({
     0
   );
 
+  // RFM Segmentation helper
+  const getCustomerRfm = (c: Customer) => {
+    const count = Number(c.orders_count) || 1;
+    const spent = Number(c.total_spent) || 0;
+    const refDate = c.last_order_date || c.created_at;
+    const daysSince = refDate
+      ? Math.floor((nowMs - new Date(refDate).getTime()) / 86400000)
+      : 0;
+
+    if (count >= 3 || spent >= 300000) {
+      return {
+        key: "vip" as const,
+        label: "VIP",
+        badgeClass: "bg-purple-100 text-[#6D4BB8] border-[#6D4BB8]/30",
+        daysSince,
+      };
+    }
+    if (daysSince > 45) {
+      return {
+        key: "en_riesgo" as const,
+        label: `Inactivo (${daysSince}d)`,
+        badgeClass: "bg-amber-100 text-amber-800 border-amber-300",
+        daysSince,
+      };
+    }
+    if (count >= 2) {
+      return {
+        key: "recurrente" as const,
+        label: "Frecuente",
+        badgeClass: "bg-blue-50 text-blue-700 border-blue-200",
+        daysSince,
+      };
+    }
+    return {
+      key: "nuevo" as const,
+      label: "1ª Compra",
+      badgeClass: "bg-[#DDF3EC] text-[#28795A] border-[#28795A]/20",
+      daysSince,
+    };
+  };
+
   // Filtered & Sorted list
   const filteredCustomers = useMemo(() => {
     return customers
       .filter((c) => {
+        const rfm = getCustomerRfm(c);
         // Category filter
         if (filterType === "nuevos" && (c.orders_count || 1) > 1) return false;
         if (filterType === "recurrentes" && (c.orders_count || 1) <= 1) return false;
+        if (filterType === "vip" && rfm.key !== "vip") return false;
+        if (filterType === "en_riesgo" && rfm.key !== "en_riesgo") return false;
         if (filterType === "con_correo" && (!c.email || !c.email.includes("@")))
           return false;
         if (filterType === "con_celular" && (!c.phone || c.phone.trim().length < 7))
@@ -653,6 +704,30 @@ export function CustomersView({
 
           <button
             type="button"
+            onClick={() => setFilterType("vip")}
+            className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer whitespace-nowrap ${
+              filterType === "vip"
+                ? "bg-[#6D4BB8] text-white"
+                : "bg-purple-50 text-[#6D4BB8] hover:bg-[#EEEAFB]"
+            }`}
+          >
+            VIP (3+ o ≥$300k)
+          </button>
+
+          <button
+            type="button"
+            onClick={() => setFilterType("en_riesgo")}
+            className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer whitespace-nowrap ${
+              filterType === "en_riesgo"
+                ? "bg-amber-600 text-white"
+                : "bg-amber-50 text-amber-800 hover:bg-amber-100"
+            }`}
+          >
+            Inactivos (+45d)
+          </button>
+
+          <button
+            type="button"
             onClick={() => setFilterType("con_correo")}
             className={`px-3 py-1.5 rounded-xl font-bold transition-all cursor-pointer whitespace-nowrap ${
               filterType === "con_correo"
@@ -711,11 +786,17 @@ export function CustomersView({
                 </tr>
               ) : (
                 paginatedCustomers.map((customer) => {
-                  const isNew = (customer.orders_count || 1) <= 1;
+                  const rfm = getCustomerRfm(customer);
                   const cleanPhone = (customer.phone || "").replace(/\D/g, "");
                   const waNumber = cleanPhone.startsWith("57")
                     ? cleanPhone
                     : `57${cleanPhone}`;
+                  const waGreeting =
+                    rfm.key === "en_riesgo"
+                      ? `Hola ${customer.name}! Te extrañamos en alyshop 💜 Tenemos novedades de papelería, belleza y perfumes con cupón especial para ti.`
+                      : rfm.key === "vip"
+                        ? `Hola ${customer.name}! ✨ Gracias por ser cliente VIP de alyshop. Queríamos contarte primero sobre nuestros nuevos lanzamientos.`
+                        : `Hola ${customer.name}! 👋 Te saludamos desde alyshop.`;
 
                   return (
                     <tr
@@ -728,11 +809,11 @@ export function CustomersView({
                           <span className="font-extrabold text-[#6D4BB8]">
                             {customer.id_number}
                           </span>
-                          {isNew && (
-                            <span className="inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold bg-[#DDF3EC] text-[#28795A] border border-[#28795A]/20">
-                              Nuevo
-                            </span>
-                          )}
+                          <span
+                            className={`inline-flex items-center px-2 py-0.5 rounded-full text-[10px] font-bold border ${rfm.badgeClass}`}
+                          >
+                            {rfm.label}
+                          </span>
                         </div>
                       </td>
 
@@ -790,11 +871,11 @@ export function CustomersView({
                               {customer.phone}
                             </span>
                             <a
-                              href={`https://wa.me/${waNumber}`}
+                              href={`https://wa.me/${waNumber}?text=${encodeURIComponent(waGreeting)}`}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="p-1 rounded-lg bg-[#DDF3EC] text-[#25D366] hover:bg-[#25D366] hover:text-white transition-all"
-                              title="Abrir chat en WhatsApp"
+                              title={`WhatsApp (${rfm.label})`}
                             >
                               <MessageCircle className="w-3.5 h-3.5" />
                             </a>
