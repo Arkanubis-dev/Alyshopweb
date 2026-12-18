@@ -33,7 +33,7 @@ const TERMS_SECTIONS = [
   {
     icon: ShoppingBag,
     title: "1. Uso de la tienda y catálogo",
-    body: "alyshop ofrece productos de hogar, cocina, belleza, tecnología, papelería y mascotas en Colombia a través de https://www.alyshopoficial.com y su aplicación Android (paquete co.alyshop.app). Todos los precios se expresan en pesos colombianos (COP) e incluyen disponibilidad sujeta a inventario real al momento de confirmar el pedido.",
+    body: "alyshop ofrece productos de hogar, cocina, belleza, tecnología, papelería y mascotas en Colombia a través de https://alyshopoficial.com y su aplicación Android (paquete co.alyshop.app). Todos los precios se expresan en pesos colombianos (COP) e incluyen disponibilidad sujeta a inventario real al momento de confirmar el pedido.",
   },
   {
     icon: Truck,
@@ -66,7 +66,7 @@ export default function TerminosPage() {
           </h1>
           <p className="text-xs sm:text-sm text-[#7A7590] max-w-2xl mx-auto leading-relaxed">
             Aplicable a compras y uso de{" "}
-            <strong className="text-[#2E2A3B]">https://www.alyshopoficial.com</strong>{" "}
+            <strong className="text-[#2E2A3B]">https://alyshopoficial.com</strong>{" "}
             y la aplicación móvil <strong className="text-[#2E2A3B]">alyshop</strong>{" "}
             (<code>co.alyshop.app</code>). Última actualización: diciembre de 2026.
           </p>
@@ -110,6 +110,10 @@ export default function TerminosPage() {
                 admin@alyshopoficial.com
               </a>{" "}
               o revisa nuestra{" "}
+              <Link href="/devoluciones" className="text-[#6D4BB8] font-bold underline">
+                Política de Devoluciones
+              </Link>{" "}
+              y{" "}
               <Link href="/privacidad" className="text-[#6D4BB8] font-bold underline">
                 Política de Privacidad
               </Link>

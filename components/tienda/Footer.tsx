@@ -121,6 +121,11 @@ export async function Footer({ categories = [] }: FooterProps = {}) {
                 </Link>
               </li>
               <li>
+                <Link href="/devoluciones" className="hover:text-[#6D4BB8] transition-colors font-medium">
+                  Política de devoluciones
+                </Link>
+              </li>
+              <li>
                 <Link href="/privacidad" className="hover:text-[#6D4BB8] transition-colors font-medium">
                   Política de privacidad y datos
                 </Link>

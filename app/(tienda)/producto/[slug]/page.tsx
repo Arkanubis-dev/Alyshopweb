@@ -150,8 +150,9 @@ export default async function ProductPage({ params }: ProductPageProps) {
         "@type": "MerchantReturnPolicy",
         applicableCountry: "CO",
         returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
-        merchantReturnDays: 5,
+        merchantReturnDays: 30,
         returnMethod: "https://schema.org/ReturnByMail",
+        merchantReturnLink: `${baseUrl}/devoluciones`,
       },
       seller: {
         "@type": "Organization",

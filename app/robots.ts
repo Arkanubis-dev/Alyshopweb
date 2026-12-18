@@ -15,6 +15,7 @@ export default function robots(): MetadataRoute.Robots {
           "/feed/",
           "/preguntas-frecuentes",
           "/soporte",
+          "/devoluciones",
           "/privacidad",
           "/terminos",
         ],
