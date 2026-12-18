@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { User, Heart, ShoppingBag, ChevronDown, Menu, LogOut, Shield } from "lucide-react";
@@ -21,12 +21,19 @@ interface HeaderProps {
   categories?: Category[];
 }
 
+const emptySubscribe = () => () => {};
+
 export function Header({ logoUrl, storeName, headerBg, categories = [] }: HeaderProps = {}) {
   const router = useRouter();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
   const [customerUser, setCustomerUser] = useState<{ email: string; name?: string } | null>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
+  const isAndroidApp = useSyncExternalStore(
+    emptySubscribe,
+    () => typeof navigator !== "undefined" && navigator.userAgent.includes("AlyshopAndroid"),
+    () => false
+  );
 
   useEffect(() => {
     const supabase = createClient();
@@ -92,18 +99,20 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
           <div className="flex items-center justify-between gap-2 sm:gap-4 py-2.5 sm:py-3.5">
             {/* Mobile Menu Trigger & Logo */}
             <div className="flex items-center gap-1.5 sm:gap-3 min-w-0">
-              <button
-                type="button"
-                onClick={() => setIsDrawerOpen(true)}
-                className={`lg:hidden p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer shrink-0 ${
-                  isDark
-                    ? "text-white hover:bg-white/10"
-                    : "text-[#6D4BB8] hover:bg-[#FCE4EF]/60"
-                }`}
-                aria-label="Abrir menú de categorías"
-              >
-                <Menu className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={1.8} />
-              </button>
+              {!isAndroidApp && (
+                <button
+                  type="button"
+                  onClick={() => setIsDrawerOpen(true)}
+                  className={`lg:hidden p-1.5 sm:p-2 rounded-xl transition-colors cursor-pointer shrink-0 ${
+                    isDark
+                      ? "text-white hover:bg-white/10"
+                      : "text-[#6D4BB8] hover:bg-[#FCE4EF]/60"
+                  }`}
+                  aria-label="Abrir menú de categorías"
+                >
+                  <Menu className="w-5 h-5 sm:w-6 sm:h-6" strokeWidth={1.8} />
+                </button>
+              )}
 
               <Logo logoUrl={logoUrl} storeName={storeName} />
             </div>
