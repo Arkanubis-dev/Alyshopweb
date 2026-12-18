@@ -66,17 +66,23 @@ async function fetchAllCategoriesInternal(): Promise<Category[]> {
           getCategoryIconsConfig(supabase),
         ]);
 
-        return data.map((item: any) => ({
-          id: item.id,
-          name: item.name,
-          slug: item.slug,
-          icon: item.icon || "Grid",
-          color: item.color || "#FCE4EF",
-          sort_order: item.sort_order || 0,
-          is_active: item.is_active,
-          subcategories: subConfig.categories[item.id] || [],
-          image_url: iconsConfig[item.id] || item.image_url || undefined,
-        }));
+        return data.map((item: any) => {
+          const configuredImg = iconsConfig[item.id] || item.image_url || undefined;
+          const isLegacySexShop =
+            typeof configuredImg === "string" &&
+            configuredImg.includes("1791331054463-r7rpd9.jpg");
+          return {
+            id: item.id,
+            name: item.name,
+            slug: item.slug,
+            icon: item.icon || "Grid",
+            color: item.color || "#FCE4EF",
+            sort_order: item.sort_order || 0,
+            is_active: item.is_active,
+            subcategories: subConfig.categories[item.id] || [],
+            image_url: isLegacySexShop ? "/icons/cat-sexshop-v2.png" : configuredImg,
+          };
+        });
       }
     }
     return adminCategoriesStore;

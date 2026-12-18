@@ -14,7 +14,7 @@ const CATEGORY_ICON_RULES: Array<{ keywords: string[]; src: string }> = [
   { keywords: ["papeleria", "oficina", "escolar"], src: "/icons/cat-papeleria.png" },
   { keywords: ["mascota", "pet", "perro", "gato"], src: "/icons/cat-mascotas.png" },
   { keywords: ["perfum", "fragancia", "locion"], src: "/icons/cat-perfumes.png" },
-  { keywords: ["sex", "adult", "intimo", "erotic"], src: "/icons/cat-sexshop.png" },
+  { keywords: ["sex", "adult", "intimo", "erotic"], src: "/icons/cat-sexshop-v2.png" },
 ];
 
 function normalizeText(value?: string | null): string {
@@ -25,13 +25,17 @@ function normalizeText(value?: string | null): string {
     .replace(/[\u0300-\u036f]/g, "");
 }
 
+const LEGACY_OVERRIDDEN_URLS = new Set([
+  "https://iapvjjgirgculjdbycvc.supabase.co/storage/v1/object/public/products/1791331054463-r7rpd9.jpg",
+]);
+
 export function getCustomCategoryIcon(category: {
   slug?: string;
   name?: string;
   icon?: string;
   image_url?: string | null;
 }): string | null {
-  if (category.image_url) {
+  if (category.image_url && !LEGACY_OVERRIDDEN_URLS.has(category.image_url.trim())) {
     return category.image_url;
   }
 
