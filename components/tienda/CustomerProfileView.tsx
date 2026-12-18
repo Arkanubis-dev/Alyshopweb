@@ -19,9 +19,11 @@ import {
   ArrowRight,
   ExternalLink,
   Bell,
+  Trash2,
 } from "lucide-react";
 import {
   CustomerAccountState,
+  deleteCustomerAccountAction,
   getCurrentCustomerProfileAction,
   saveCustomerProfileAction,
 } from "@/app/actions/customer-profile";
@@ -37,6 +39,9 @@ export function CustomerProfileView() {
   const [loading, setLoading] = useState(true);
   const [account, setAccount] = useState<CustomerAccountState | null>(null);
   const [saving, setSaving] = useState(false);
+  const [confirmDelete, setConfirmDelete] = useState(false);
+  const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(null);
 
   const [fullName, setFullName] = useState("");
@@ -105,6 +110,20 @@ export function CustomerProfileView() {
     await signOutCustomer();
     setAccount({ authenticated: false, profile: null, orders: [] });
     router.refresh();
+  };
+
+  const handleDeleteAccount = async () => {
+    setDeleting(true);
+    setDeleteError(null);
+    const res = await deleteCustomerAccountAction();
+    if (res.success) {
+      setConfirmDelete(false);
+      setAccount({ authenticated: false, profile: null, orders: [] });
+      router.refresh();
+    } else {
+      setDeleteError(res.error || "No se pudo eliminar tu cuenta.");
+    }
+    setDeleting(false);
   };
 
   if (loading) {
@@ -437,6 +456,83 @@ export function CustomerProfileView() {
                 </div>
               </Link>
             ))}
+          </div>
+        )}
+      </div>
+
+      {/* Privacidad y eliminación de cuenta */}
+      <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-8 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pb-2 border-b border-[#F0E8F2]">
+          <div className="flex items-center gap-2">
+            <ShieldCheck className="w-4 h-4 text-[#6D4BB8]" />
+            <h2 className="text-base font-extrabold text-[#2E2A3B]">
+              Privacidad y eliminación de cuenta
+            </h2>
+          </div>
+          <Link
+            href="/privacidad"
+            className="text-xs font-bold text-[#6D4BB8] hover:text-[#F472A8] transition-colors"
+          >
+            Ver Política de Privacidad →
+          </Link>
+        </div>
+
+        <p className="text-xs sm:text-sm text-[#7A7590] leading-relaxed">
+          Si ya no deseas conservar tu cuenta ni tus datos de perfil guardados en alyshop, puedes eliminarlos de forma permanente en cualquier momento.
+        </p>
+
+        {deleteError && (
+          <div className="p-3 rounded-2xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-center gap-2">
+            <AlertCircle className="w-4 h-4 shrink-0" />
+            <span>{deleteError}</span>
+          </div>
+        )}
+
+        {!confirmDelete ? (
+          <button
+            type="button"
+            onClick={() => {
+              setDeleteError(null);
+              setConfirmDelete(true);
+            }}
+            className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl border border-red-200 bg-red-50/70 hover:bg-red-100 text-red-700 text-xs font-bold transition-colors cursor-pointer"
+          >
+            <Trash2 className="w-4 h-4" />
+            <span>Eliminar mi cuenta y datos</span>
+          </button>
+        ) : (
+          <div className="p-4 rounded-2xl bg-red-50 border border-red-200 space-y-3">
+            <p className="text-xs font-bold text-red-800">
+              ¿Confirmas que quieres eliminar tu cuenta de alyshop de forma permanente? Se borrará tu perfil guardado y tus tokens de notificaciones.
+            </p>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={handleDeleteAccount}
+                className="inline-flex items-center gap-2 px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold transition-colors disabled:opacity-70 cursor-pointer"
+              >
+                {deleting ? (
+                  <>
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    <span>Eliminando...</span>
+                  </>
+                ) : (
+                  <>
+                    <Trash2 className="w-3.5 h-3.5" />
+                    <span>Sí, eliminar definitivamente</span>
+                  </>
+                )}
+              </button>
+              <button
+                type="button"
+                disabled={deleting}
+                onClick={() => setConfirmDelete(false)}
+                className="px-4 py-2 rounded-xl bg-white border border-stone-200 text-xs font-bold text-[#2E2A3B] hover:bg-stone-50 cursor-pointer"
+              >
+                Cancelar
+              </button>
+            </div>
           </div>
         )}
       </div>

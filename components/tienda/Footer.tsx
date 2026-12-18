@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { MessageCircle, Heart, MapPin, Phone } from "lucide-react";
+import { MessageCircle, Heart, MapPin, Phone, Mail } from "lucide-react";
 import { Logo } from "./Logo";
 import { getStoreSettings } from "@/lib/supabase/queries";
 import { Category } from "@/types";
@@ -115,6 +115,11 @@ export async function Footer({ categories = [] }: FooterProps = {}) {
                 </Link>
               </li>
               <li>
+                <Link href="/privacidad" className="hover:text-[#6D4BB8] transition-colors font-medium">
+                  Política de privacidad y datos
+                </Link>
+              </li>
+              <li>
                 <span className="text-[#2E2A3B] font-medium">¿Cómo funciona?</span>
                 <p className="text-[11px] text-[#7A7590] mt-0.5">
                   Eliges tus productos, completas tus datos y nos envías el pedido por WhatsApp con un solo clic.
@@ -136,6 +141,12 @@ export async function Footer({ categories = [] }: FooterProps = {}) {
               <div className="flex items-center gap-2">
                 <Phone className="w-4 h-4 text-[#F472A8] shrink-0" />
                 <span>+57 321 305 2913</span>
+              </div>
+              <div className="flex items-center gap-2">
+                <Mail className="w-4 h-4 text-[#F472A8] shrink-0" />
+                <a href="mailto:admin@alyshopoficial.com" className="hover:text-[#6D4BB8] transition-colors">
+                  admin@alyshopoficial.com
+                </a>
               </div>
             </div>
 

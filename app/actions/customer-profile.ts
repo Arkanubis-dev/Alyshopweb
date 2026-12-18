@@ -311,3 +311,64 @@ export async function saveCustomerProfileAction(
     },
   };
 }
+
+export async function deleteCustomerAccountAction(): Promise<{
+  success: boolean;
+  error?: string;
+}> {
+  const supabase = await createClient();
+  if (!supabase) {
+    return { success: false, error: "Supabase no está configurado." };
+  }
+
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user) {
+    return {
+      success: false,
+      error: "No encontramos una sesión activa para eliminar.",
+    };
+  }
+
+  const adminClient = createAdminClient();
+  if (!adminClient) {
+    return {
+      success: false,
+      error:
+        "El servicio administrativo no está disponible en este entorno. Escribe a admin@alyshopoficial.com para eliminar tu cuenta.",
+    };
+  }
+
+  // Eliminar perfil guardado y tokens de notificación asociados al usuario
+  try {
+    await adminClient.from("customer_profiles").delete().eq("user_id", user.id);
+  } catch {
+    // Continuar aunque la tabla aún no exista o no tenga fila
+  }
+
+  try {
+    await adminClient.from("push_tokens").delete().eq("user_id", user.id);
+    if (user.email) {
+      await adminClient.from("push_tokens").delete().eq("email", user.email);
+    }
+  } catch {
+    // Continuar aunque la tabla aún no exista
+  }
+
+  const { error: deleteError } = await adminClient.auth.admin.deleteUser(user.id);
+  if (deleteError) {
+    return {
+      success: false,
+      error: "No se pudo eliminar tu cuenta en este momento: " + deleteError.message,
+    };
+  }
+
+  await supabase.auth.signOut();
+  revalidatePath("/mi-cuenta");
+  revalidatePath("/checkout");
+
+  return { success: true };
+}
