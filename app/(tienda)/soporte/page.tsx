@@ -1,5 +1,6 @@
 import { Metadata } from "next";
-import { ShieldCheck, Mail, MessageCircle, Clock } from "lucide-react";
+import { ShieldCheck, Mail, Clock } from "lucide-react";
+import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 import { SupportFormView } from "@/components/tienda/SupportFormView";
 
 export const metadata: Metadata = {
@@ -45,7 +46,7 @@ export default function SoportePage() {
           </div>
 
           <div className="bg-white rounded-2xl border border-[#F0E8F2] p-4 flex items-start gap-3">
-            <MessageCircle className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
+            <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
             <div>
               <h3 className="text-xs font-extrabold text-[#2E2A3B]">WhatsApp</h3>
               <a

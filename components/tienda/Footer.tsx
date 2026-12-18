@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { MessageCircle, Heart, MapPin, Phone, Mail } from "lucide-react";
+import { Heart, MapPin, Phone, Mail } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { Logo } from "./Logo";
 import { getStoreSettings } from "@/lib/supabase/queries";
 import { Category } from "@/types";
@@ -56,7 +57,7 @@ export async function Footer({ categories = [] }: FooterProps = {}) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-2 px-4 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-bold transition-all shadow-xs"
             >
-              <MessageCircle className="w-4 h-4 fill-white" />
+              <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
               <span>Pedir por WhatsApp (+57 321 305 2913)</span>
             </a>
           </div>

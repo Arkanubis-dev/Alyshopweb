@@ -3,10 +3,10 @@
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
 import { AdminPagination, PageSizeOption } from "./AdminPagination";
+import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 import {
   ShoppingBag,
   Search,
-  MessageCircle,
   ExternalLink,
   Clock,
   CheckCircle2,
@@ -988,7 +988,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
                   rel="noopener noreferrer"
                   className="inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-bold transition-all shadow-xs"
                 >
-                  <MessageCircle className="w-4 h-4 fill-white" />
+                  <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
                   <span>Enviar mensaje</span>
                 </a>
               </div>

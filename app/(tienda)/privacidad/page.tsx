@@ -7,9 +7,9 @@ import {
   Lock,
   Trash2,
   Mail,
-  MessageCircle,
   ExternalLink,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
 export const metadata: Metadata = {
   title: "Política de Privacidad y Eliminación de Datos | alyshop Colombia",
@@ -261,7 +261,7 @@ export default function PrivacidadPage() {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-full bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs sm:text-sm font-bold shadow-xs shrink-0"
           >
-            <MessageCircle className="w-4 h-4 fill-white" />
+            <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
             <span>Contactar soporte</span>
           </a>
         </div>

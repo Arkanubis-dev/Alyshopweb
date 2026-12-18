@@ -4,12 +4,12 @@ import {
   HelpCircle,
   Truck,
   CreditCard,
-  MessageCircle,
   ShieldCheck,
   RotateCcw,
   ArrowRight,
   ChevronDown,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
 export const metadata: Metadata = {
   title: "Preguntas Frecuentes y Envíos | alyshop Colombia",
@@ -138,7 +138,7 @@ export default function PreguntasFrecuentesPage() {
             rel="noopener noreferrer"
             className="inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-white text-sm font-bold shadow-md transition-all shrink-0 active:scale-95"
           >
-            <MessageCircle className="w-4 h-4 fill-white" />
+            <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
             <span>Hablar con un asesor</span>
           </a>
         </div>

@@ -7,12 +7,12 @@ import {
   CheckCircle2,
   AlertCircle,
   Loader2,
-  MessageCircle,
   FileText,
   User,
   Phone,
   ShoppingBag,
 } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { submitSupportTicketAction, SupportTicketInput } from "@/app/actions/support";
 import {
   CustomerOrderSummary,
@@ -125,7 +125,7 @@ export function SupportFormView() {
             rel="noopener noreferrer"
             className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs sm:text-sm font-bold shadow-xs"
           >
-            <MessageCircle className="w-4 h-4 fill-white" />
+            <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
             <span>Escribir por WhatsApp</span>
           </a>
         </div>

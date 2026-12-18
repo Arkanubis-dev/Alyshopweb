@@ -4,7 +4,6 @@ import Image from "next/image";
 import Link from "next/link";
 import {
   Printer,
-  MessageCircle,
   ArrowLeft,
   CheckCircle2,
   Clock,
@@ -18,6 +17,7 @@ import {
   Mail,
   CreditCard,
 } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { Order } from "@/types";
 import { formatCOP } from "@/lib/utils";
 import { Logo } from "./Logo";
@@ -115,7 +115,7 @@ export function InvoiceView({ order, whatsappUrl }: InvoiceViewProps) {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#25D366] hover:bg-[#20ba5a] text-white text-xs font-bold transition-all shadow-xs"
             >
-              <MessageCircle className="w-4 h-4 fill-white" />
+              <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
               <span>Abrir WhatsApp</span>
             </a>
           </div>

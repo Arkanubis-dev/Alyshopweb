@@ -7,8 +7,8 @@ import {
   RotateCcw,
   ShieldCheck,
   Mail,
-  MessageCircle,
 } from "lucide-react";
+import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
 export const metadata: Metadata = {
   title: "Términos y Condiciones del Servicio | alyshop Colombia",
@@ -118,7 +118,7 @@ export default function TerminosPage() {
               rel="noopener noreferrer"
               className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-full bg-[#25D366] text-white text-xs font-bold"
             >
-              <MessageCircle className="w-3.5 h-3.5 fill-white" />
+              <WhatsAppIcon className="w-4 h-4 text-white shrink-0" />
               <span>WhatsApp</span>
             </a>
           </div>

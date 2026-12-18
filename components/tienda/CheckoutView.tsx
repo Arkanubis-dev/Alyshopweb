@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
-  MessageCircle,
   Truck,
   MapPin,
   User,
@@ -22,6 +21,7 @@ import {
   CheckCircle2,
   LogOut,
 } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { checkoutSchema, CheckoutSchemaType } from "@/lib/validations/checkout";
 import { createOrderAction } from "@/app/actions/order";
 import {
@@ -639,7 +639,7 @@ export function CheckoutView() {
 
               {/* WhatsApp explanation */}
               <div className="p-3 bg-[#25D366]/10 rounded-2xl border border-[#25D366]/20 flex items-start gap-2.5">
-                <MessageCircle className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
+                <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
                 <p className="text-[11px] text-[#2E2A3B] leading-relaxed">
                   Al pulsar el botón, tu pedido se guardará en nuestro sistema y se abrirá WhatsApp con el resumen listo para enviar al <strong>+57 321 305 2913</strong>.
                 </p>
@@ -658,7 +658,7 @@ export function CheckoutView() {
                   </>
                 ) : (
                   <>
-                    <MessageCircle className="w-5 h-5 fill-white" />
+                    <WhatsAppIcon className="w-5 h-5 text-white shrink-0" />
                     <span>Enviar pedido por WhatsApp</span>
                   </>
                 )}

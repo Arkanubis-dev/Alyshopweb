@@ -1,7 +1,8 @@
 "use client";
 
 import { useState } from "react";
-import { MessageCircle, X } from "lucide-react";
+import { X } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 
 interface WhatsAppFloatingButtonProps {
   whatsappNumber?: string;
@@ -47,7 +48,7 @@ export function WhatsAppFloatingButton({
         <span className="absolute -inset-1 rounded-full bg-[#25D366]/30 animate-ping group-hover:animate-none opacity-75" />
 
         {/* WhatsApp Icon */}
-        <MessageCircle className="w-7 h-7 fill-white text-white relative z-10" />
+        <WhatsAppIcon className="w-8 h-8 text-white relative z-10" />
 
         {/* Online Indicator Badge */}
         <span className="absolute top-0 right-0 w-3.5 h-3.5 bg-emerald-300 border-2 border-white rounded-full z-20 shadow-xs" />

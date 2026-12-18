@@ -7,7 +7,6 @@ import { useRouter } from "next/navigation";
 import {
   Heart,
   ShoppingBag,
-  MessageCircle,
   Star,
   ChevronRight,
   ShieldCheck,
@@ -18,6 +17,7 @@ import {
   Plus,
   AlertTriangle,
 } from "lucide-react";
+import { WhatsAppIcon } from "./WhatsAppIcon";
 import { Product } from "@/types";
 import { formatCOP } from "@/lib/utils";
 import { useCartStore } from "@/store/useCartStore";
@@ -348,7 +348,7 @@ export function ProductDetailView({
                     onClick={handleBuyNow}
                     className="w-full py-3.5 px-6 rounded-2xl font-bold text-sm sm:text-base flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#20ba5a] text-white transition-all duration-200 shadow-sm active:scale-95 cursor-pointer"
                   >
-                    <MessageCircle className="w-5 h-5 fill-white" />
+                    <WhatsAppIcon className="w-5 h-5 text-white shrink-0" />
                     <span>Comprar ahora (Pedir por WhatsApp)</span>
                   </button>
                 </div>
@@ -361,7 +361,7 @@ export function ProductDetailView({
                     rel="noopener noreferrer"
                     className="inline-flex items-center gap-1.5 text-xs text-[#7A7590] hover:text-[#25D366] transition-colors"
                   >
-                    <MessageCircle className="w-3.5 h-3.5 text-[#25D366]" />
+                    <WhatsAppIcon className="w-4 h-4 text-[#25D366] shrink-0" />
                     <span>¿Tienes dudas antes de comprar? Chatea con una asesora</span>
                   </a>
                 </div>
