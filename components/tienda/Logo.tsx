@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { Heart, ShoppingBag } from "lucide-react";
+import Image from "next/image";
+import { Heart } from "lucide-react";
 
 interface LogoProps {
   showSlogan?: boolean;
@@ -20,6 +21,12 @@ export function Logo({
     sm: "text-xl sm:text-2xl",
     md: "text-2xl sm:text-4xl",
     lg: "text-4xl sm:text-5xl",
+  };
+
+  const iconBoxSizes = {
+    sm: "w-8 h-8 rounded-xl",
+    md: "w-9 h-9 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl",
+    lg: "w-12 h-12 sm:w-14 sm:h-14 rounded-2xl",
   };
 
   return (
@@ -52,15 +59,18 @@ export function Logo({
         </div>
       ) : (
         <>
-          {/* Shopping bag icon with small heart inside */}
+          {/* Official Alyshop App Icon */}
           <div className="relative flex items-center justify-center shrink-0">
-            <div className="w-8 h-8 sm:w-11 sm:h-11 rounded-xl sm:rounded-2xl bg-gradient-to-br from-[#FCE4EF] to-[#EEEAFB] flex items-center justify-center shadow-xs border border-[#F0E8F2] group-hover:rotate-[-4deg] transition-all duration-200">
-              <ShoppingBag
-                className="w-4 h-4 sm:w-6 sm:h-6 text-[#6D4BB8]"
-                strokeWidth={1.75}
-              />
-              <Heart
-                className="w-2 h-2 sm:w-3 sm:h-3 text-[#F472A8] fill-[#F472A8] absolute top-4.5 right-1.5 sm:top-5.5 sm:right-2"
+            <div
+              className={`${iconBoxSizes[size]} overflow-hidden shadow-xs border border-[#6D4BB8]/20 group-hover:scale-105 transition-all duration-200 bg-[#2E0B52]`}
+            >
+              <Image
+                src="/icons/alyshop-logo.png"
+                alt={storeName}
+                width={56}
+                height={56}
+                className="w-full h-full object-cover"
+                priority
               />
             </div>
           </div>
