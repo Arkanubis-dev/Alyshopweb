@@ -141,6 +141,7 @@ export async function sendFcmNotificationsBatch(
 
   let sentCount = 0;
   let failedCount = 0;
+  let firstError: string | undefined;
   const invalidTokens: string[] = [];
 
   // Enviar en lotes de 10 para mantener velocidad sin saturar conexiones
@@ -165,7 +166,7 @@ export async function sendFcmNotificationsBatch(
                 ...(payload.imageUrl ? { image: payload.imageUrl } : {}),
               },
               android: {
-                priority: "HIGH",
+                priority: "high",
                 notification: {
                   channel_id: "alyshop_promos",
                   sound: "default",
@@ -189,19 +190,31 @@ export async function sendFcmNotificationsBatch(
           } else {
             failedCount += 1;
             const errBody = (await res.json().catch(() => ({}))) as {
-              error?: { status?: string; details?: Array<{ errorCode?: string }> };
+              error?: {
+                status?: string;
+                message?: string;
+                details?: Array<{ errorCode?: string }>;
+              };
             };
             const fcmCode = errBody.error?.details?.[0]?.errorCode || errBody.error?.status;
+            if (!firstError) {
+              firstError = errBody.error?.message
+                ? `${fcmCode || res.status}: ${errBody.error.message}`
+                : `HTTP ${res.status}`;
+            }
             if (fcmCode === "UNREGISTERED" || fcmCode === "INVALID_ARGUMENT") {
               invalidTokens.push(deviceToken);
             }
           }
-        } catch {
+        } catch (err: unknown) {
           failedCount += 1;
+          if (!firstError && err instanceof Error) {
+            firstError = err.message;
+          }
         }
       })
     );
   }
 
-  return { sentCount, failedCount, invalidTokens };
+  return { sentCount, failedCount, invalidTokens, error: sentCount === 0 ? firstError : undefined };
 }

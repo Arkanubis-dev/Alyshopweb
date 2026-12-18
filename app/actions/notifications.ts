@@ -176,16 +176,16 @@ export async function sendPromoNotificationAction(input: SendPromoInput): Promis
     imageUrl: parsed.data.imageUrl || undefined,
   });
 
-  if (result.error) {
-    return { success: false, error: result.error };
-  }
-
   // Desactivar tokens vencidos o desinstalados
   if (result.invalidTokens.length > 0) {
     await supabase
       .from("push_tokens")
       .update({ is_active: false })
       .in("token", result.invalidTokens);
+  }
+
+  if (result.error && result.sentCount === 0) {
+    return { success: false, error: result.error };
   }
 
   await supabase.from("push_campaigns").insert({
