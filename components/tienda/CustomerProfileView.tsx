@@ -29,7 +29,8 @@ import {
   getCurrentCustomerProfileAction,
   saveCustomerProfileAction,
 } from "@/app/actions/customer-profile";
-import { getMyWalletAction, redeemWalletCodeAction } from "@/app/actions/wallet";
+import { getMyWalletAction, redeemStoreCodeAction } from "@/app/actions/wallet";
+import { useCartStore } from "@/store/useCartStore";
 import { UserWalletState } from "@/types";
 import { signOutCustomer } from "@/lib/customer-auth";
 import { GoogleLoginButton } from "./GoogleLoginButton";
@@ -126,14 +127,16 @@ export function CustomerProfileView() {
     setSaving(false);
   };
 
+  const applyCouponToCart = useCartStore((s) => s.applyCoupon);
+
   const handleRedeemWallet = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!walletCode.trim()) return;
     setRedeemingWallet(true);
     setWalletMsg(null);
 
-    const res = await redeemWalletCodeAction(walletCode);
-    if (res.success) {
+    const res = await redeemStoreCodeAction(walletCode);
+    if (res.success && res.kind === "wallet") {
       const refreshed = await getMyWalletAction();
       if (refreshed.authenticated) {
         setWallet(refreshed.wallet);
@@ -142,6 +145,19 @@ export function CustomerProfileView() {
       setWalletMsg({
         type: "ok",
         text: `¡Listo! Acreditamos ${formatCOP(res.amountCredited || 0)} a tu Monedero Virtual. Ya puedes usarlo en tus compras.`,
+      });
+    } else if (res.success && res.kind === "cart_coupon" && res.coupon) {
+      applyCouponToCart(res.coupon);
+      setWalletCode("");
+      const desc =
+        res.coupon.discount_type === "free_shipping"
+          ? "Envío GRATIS"
+          : res.coupon.discount_type === "percent"
+            ? `${res.coupon.discount_value}% de descuento`
+            : `${formatCOP(res.coupon.discount_value)} de descuento`;
+      setWalletMsg({
+        type: "ok",
+        text: `¡Cupón ${res.coupon.code} (${desc}) activado para tu compra! Ve al carrito o checkout para usarlo.`,
       });
     } else {
       setWalletMsg({

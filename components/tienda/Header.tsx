@@ -4,13 +4,16 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { User, ChevronDown, Menu, LogOut, Shield } from "lucide-react";
+import { User, ChevronDown, Menu, LogOut, Shield, Wallet } from "lucide-react";
 import { NAV_ICONS } from "@/lib/category-icons";
 import { Logo } from "./Logo";
 import { SearchBar } from "./SearchBar";
 import { MobileCategoryDrawer } from "./MobileCategoryDrawer";
+import { WalletQuickModal } from "./WalletQuickModal";
+import { getMyWalletAction } from "@/app/actions/wallet";
 import { useCartStore } from "@/store/useCartStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
+import { formatCOP } from "@/lib/utils";
 import { isColorDark } from "@/lib/theme-palettes";
 import { createClient } from "@/lib/supabase/client";
 import { signInWithGoogleForStore, signOutCustomer } from "@/lib/customer-auth";
@@ -29,6 +32,8 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
   const router = useRouter();
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
   const [isAccountOpen, setIsAccountOpen] = useState(false);
+  const [isWalletOpen, setIsWalletOpen] = useState(false);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
   const [customerUser, setCustomerUser] = useState<{ email: string; name?: string } | null>(null);
   const accountMenuRef = useRef<HTMLDivElement>(null);
   const isAndroidApp = useSyncExternalStore(
@@ -46,6 +51,9 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
         const meta = (data.user.user_metadata || {}) as Record<string, unknown>;
         const fullName = typeof meta.full_name === "string" ? meta.full_name : undefined;
         setCustomerUser({ email: data.user.email, name: fullName });
+        getMyWalletAction().then((w) => {
+          if (w.authenticated) setWalletBalance(w.wallet.balance);
+        });
       }
     });
 
@@ -54,8 +62,12 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
         const meta = (session.user.user_metadata || {}) as Record<string, unknown>;
         const fullName = typeof meta.full_name === "string" ? meta.full_name : undefined;
         setCustomerUser({ email: session.user.email, name: fullName });
+        getMyWalletAction().then((w) => {
+          if (w.authenticated) setWalletBalance(w.wallet.balance);
+        });
       } else {
         setCustomerUser(null);
+        setWalletBalance(0);
       }
     });
 
@@ -181,6 +193,24 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                         </Link>
                         <button
                           type="button"
+                          onClick={() => {
+                            setIsAccountOpen(false);
+                            setIsWalletOpen(true);
+                          }}
+                          className="w-full flex items-center justify-between gap-2 px-4 py-2.5 text-xs text-[#6D4BB8] font-bold hover:bg-[#FCE4EF]/40 transition-colors text-left cursor-pointer"
+                        >
+                          <span className="flex items-center gap-2">
+                            <Wallet className="w-3.5 h-3.5 text-[#F472A8]" />
+                            Billetera / Redimir
+                          </span>
+                          {walletBalance > 0 && (
+                            <span className="px-2 py-0.5 rounded-full bg-[#EEEAFB] text-[10px] font-extrabold">
+                              {formatCOP(walletBalance)}
+                            </span>
+                          )}
+                        </button>
+                        <button
+                          type="button"
                           onClick={async () => {
                             setIsAccountOpen(false);
                             await signOutCustomer();
@@ -232,6 +262,44 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                   </div>
                 )}
               </div>
+
+              {/* Billetera / Redimir */}
+              <button
+                type="button"
+                onClick={() => setIsWalletOpen(true)}
+                className={`relative flex flex-col items-center justify-center group py-1 px-1.5 sm:px-2 rounded-xl transition-colors cursor-pointer ${
+                  isDark ? "hover:bg-white/10" : "hover:bg-[#FCE4EF]/40"
+                }`}
+                aria-label="Abrir Billetera Virtual y Redimir Cupón"
+              >
+                <div className="relative transition-transform group-hover:scale-105">
+                  <div
+                    className={`w-6 h-6 sm:w-7 sm:h-7 rounded-xl flex items-center justify-center ${
+                      isDark
+                        ? "bg-white/15 text-[#F472A8]"
+                        : "bg-[#EEEAFB] text-[#6D4BB8]"
+                    }`}
+                  >
+                    <Wallet className="w-4 h-4 sm:w-4.5 sm:h-4.5" />
+                  </div>
+                  {customerUser && walletBalance > 0 && (
+                    <span className="absolute -top-1.5 -right-3 px-1.5 h-4 rounded-full bg-[#10B981] text-white text-[9px] font-extrabold flex items-center justify-center shadow-xs whitespace-nowrap">
+                      {walletBalance >= 1000
+                        ? `$${Math.round(walletBalance / 1000)}k`
+                        : `$${walletBalance}`}
+                    </span>
+                  )}
+                </div>
+                <span
+                  className={`text-[10px] sm:text-xs font-medium transition-colors mt-0.5 whitespace-nowrap ${
+                    isDark
+                      ? "text-white/90 group-hover:text-white"
+                      : "text-[#2E2A3B] group-hover:text-[#6D4BB8]"
+                  }`}
+                >
+                  {customerUser ? "Billetera" : "Redimir"}
+                </span>
+              </button>
 
               {/* Favoritos */}
               <Link
@@ -315,6 +383,13 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
         logoUrl={logoUrl}
         storeName={storeName}
         categories={categories}
+      />
+
+      {/* Modal Billetera Virtual y Redención Rápida */}
+      <WalletQuickModal
+        isOpen={isWalletOpen}
+        onClose={() => setIsWalletOpen(false)}
+        onBalanceUpdated={setWalletBalance}
       />
     </>
   );
