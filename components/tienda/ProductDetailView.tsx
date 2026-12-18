@@ -57,7 +57,6 @@ export function ProductDetailView({
 
   const isOutOfStock = product.stock <= 0;
   const isLowStock = !isOutOfStock && product.stock <= product.low_stock_threshold;
-  const maxStock = Math.max(1, product.stock);
 
   const handleIncrement = () => {
     if (quantity < product.stock) {

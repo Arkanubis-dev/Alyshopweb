@@ -143,9 +143,27 @@ class MainActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        webView.onResume()
         if (hasNotificationPermissionGranted()) {
             registerPushTokenIfAvailable()
         }
+    }
+
+    override fun onPause() {
+        webView.onPause()
+        try {
+            CookieManager.getInstance().flush()
+        } catch (_: Exception) {
+        }
+        super.onPause()
+    }
+
+    override fun onStop() {
+        try {
+            CookieManager.getInstance().flush()
+        } catch (_: Exception) {
+        }
+        super.onStop()
     }
 
     override fun onNewIntent(intent: Intent) {

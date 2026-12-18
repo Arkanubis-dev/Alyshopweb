@@ -7,6 +7,7 @@ import { Category, Product } from "@/types";
 import { isSubcategoryMatch } from "@/lib/subcategories";
 import { ProductCard } from "./ProductCard";
 import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
+import { getCategorySeoCopy } from "@/lib/category-seo";
 import { CategorySidebar } from "./CategorySidebar";
 import { CustomerPagination, CustomerPageSizeOption } from "./CustomerPagination";
 
@@ -103,6 +104,7 @@ export function CategoryView({
   };
 
   const categoryName = category?.name || (slug === "todos" ? "Todos los productos" : "Categoría");
+  const seoCopy = getCategorySeoCopy(slug, categoryName);
 
   return (
     <div className="max-w-[1440px] mx-auto px-3 sm:px-5 lg:px-8 py-4 sm:py-6 space-y-6">
@@ -362,6 +364,19 @@ export function CategoryView({
               )}
             </div>
           )}
+
+          {/* Category SEO copy section */}
+          <section
+            aria-label={`Información sobre ${categoryName}`}
+            className="mt-8 bg-white rounded-2xl border border-[#F0E8F2] p-5 sm:p-6 shadow-2xs space-y-2"
+          >
+            <h2 className="text-sm sm:text-base font-bold text-[#2E2A3B]">
+              {seoCopy.heading}
+            </h2>
+            <p className="text-xs sm:text-sm text-[#7A7590] leading-relaxed">
+              {seoCopy.body}
+            </p>
+          </section>
         </div>
       </div>
 

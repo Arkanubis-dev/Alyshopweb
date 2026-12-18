@@ -1,13 +1,8 @@
 import { Metadata } from "next";
-import Link from "next/link";
 import {
   HelpCircle,
   Truck,
   CreditCard,
-  ShieldCheck,
-  RotateCcw,
-  ArrowRight,
-  ChevronDown,
 } from "lucide-react";
 import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
