@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import { useRouter } from "next/navigation";
-import { User, Heart, ShoppingBag, ChevronDown, Menu, LogOut, Shield } from "lucide-react";
+import { User, ChevronDown, Menu, LogOut, Shield } from "lucide-react";
+import { NAV_ICONS } from "@/lib/category-icons";
 import { Logo } from "./Logo";
 import { SearchBar } from "./SearchBar";
 import { MobileCategoryDrawer } from "./MobileCategoryDrawer";
@@ -135,9 +137,15 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                   aria-expanded={isAccountOpen}
                   aria-label="Mi cuenta"
                 >
-                  <div className="flex items-center text-[#6D4BB8] group-hover:text-[#F472A8] transition-colors">
-                    <User className="w-5 h-5" strokeWidth={1.5} />
-                    <ChevronDown className="w-3 h-3 -mr-1 ml-0.5 opacity-70 group-hover:opacity-100 transition-opacity" />
+                  <div className="flex items-center transition-transform group-hover:scale-105">
+                    <Image
+                      src={NAV_ICONS.account}
+                      alt="Mi cuenta"
+                      width={28}
+                      height={28}
+                      className="w-6 h-6 sm:w-7 sm:h-7 object-contain"
+                    />
+                    <ChevronDown className="w-3 h-3 -mr-1 ml-0.5 text-[#6D4BB8] opacity-70 group-hover:opacity-100 transition-opacity" />
                   </div>
                   <span
                     className={`text-[10px] sm:text-xs font-medium transition-colors mt-0.5 whitespace-nowrap ${
@@ -233,8 +241,14 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                 }`}
                 aria-label="Ver productos favoritos"
               >
-                <div className="relative text-[#6D4BB8] group-hover:text-[#F472A8] transition-colors">
-                  <Heart className="w-5 h-5" strokeWidth={1.5} />
+                <div className="relative transition-transform group-hover:scale-105">
+                  <Image
+                    src={NAV_ICONS.favorites}
+                    alt="Favoritos"
+                    width={28}
+                    height={28}
+                    className="w-6 h-6 sm:w-7 sm:h-7 object-contain"
+                  />
                   {hasFavHydrated && favoritesCount > 0 && (
                     <span className="absolute -top-1.5 -right-2 min-w-4 h-4 px-1 rounded-full bg-[#F472A8] text-white text-[10px] font-bold flex items-center justify-center shadow-xs">
                       {favoritesCount}
@@ -260,8 +274,14 @@ export function Header({ logoUrl, storeName, headerBg, categories = [] }: Header
                 }`}
                 aria-label="Ver carrito de compras"
               >
-                <div className="relative text-[#6D4BB8] group-hover:text-[#F472A8] transition-colors">
-                  <ShoppingBag className="w-5 h-5" strokeWidth={1.5} />
+                <div className="relative transition-transform group-hover:scale-105">
+                  <Image
+                    src={NAV_ICONS.cart}
+                    alt="Carrito"
+                    width={28}
+                    height={28}
+                    className="w-6 h-6 sm:w-7 sm:h-7 object-contain"
+                  />
                   {hasCartHydrated && cartItemsCount > 0 && (
                     <span className="absolute -top-1.5 -right-2.5 min-w-4.5 h-4.5 px-1 rounded-full bg-[#F472A8] text-white text-[10px] font-bold flex items-center justify-center shadow-xs animate-in zoom-in-75">
                       {cartItemsCount}

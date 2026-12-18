@@ -1,6 +1,7 @@
+import type { ComponentType } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
-  Menu,
   Home,
   UtensilsCrossed,
   Shirt,
@@ -16,13 +17,14 @@ import {
 import { Category } from "@/types";
 
 import { PerfumeIcon } from "./PerfumeIcon";
+import { getCustomCategoryIcon, NAV_ICONS } from "@/lib/category-icons";
 
 interface CategorySidebarProps {
   categories: Category[];
   activeSlug?: string;
 }
 
-const ICON_MAP: Record<string, any> = {
+const ICON_MAP: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
   Home,
   UtensilsCrossed,
   Shirt,
@@ -42,9 +44,15 @@ export function CategorySidebar({ categories, activeSlug }: CategorySidebarProps
 
   return (
     <aside className="w-full bg-white rounded-2xl border border-[#F0E8F2] shadow-xs overflow-hidden">
-      {/* Header with menu icon and soft pink background */}
+      {/* Header with custom categories icon and soft pink background */}
       <div className="bg-[#FCE4EF] px-4 py-3 flex items-center gap-2.5 border-b border-[#F5D8E6]">
-        <Menu className="w-5 h-5 text-[#6D4BB8]" strokeWidth={1.8} />
+        <Image
+          src={NAV_ICONS.categories}
+          alt="Categorías"
+          width={22}
+          height={22}
+          className="w-5 h-5 object-contain shrink-0"
+        />
         <h2 className="text-sm font-bold text-[#6D4BB8] tracking-tight uppercase">
           Categorías
         </h2>
@@ -55,6 +63,7 @@ export function CategorySidebar({ categories, activeSlug }: CategorySidebarProps
         <ul className="divide-y divide-[#F7F2F9]">
           {activeCategories.map((cat) => {
             const IconComponent = ICON_MAP[cat.icon] || Grid;
+            const customIcon = getCustomCategoryIcon(cat);
             const isActive = activeSlug === cat.slug;
 
             return (
@@ -69,14 +78,25 @@ export function CategorySidebar({ categories, activeSlug }: CategorySidebarProps
                 >
                   <div className="flex items-center gap-2.5 min-w-0">
                     <div
-                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors overflow-hidden ${
-                        isActive
+                      className={`w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-all overflow-hidden ${
+                        customIcon
+                          ? isActive
+                            ? "ring-1 ring-[#6D4BB8]/30 bg-white"
+                            : "group-hover:scale-105"
+                          : isActive
                           ? "bg-[#6D4BB8] text-white"
                           : "bg-[#FCE4EF]/70 text-[#6D4BB8] group-hover:bg-[#6D4BB8] group-hover:text-white"
                       }`}
+                      style={customIcon ? { backgroundColor: cat.color || "#FCE4EF" } : undefined}
                     >
-                      {cat.image_url ? (
-                        <img src={cat.image_url} alt={cat.name} className="w-4 h-4 object-contain" />
+                      {customIcon ? (
+                        <Image
+                          src={customIcon}
+                          alt={cat.name}
+                          width={24}
+                          height={24}
+                          className="w-5.5 h-5.5 object-contain"
+                        />
                       ) : (
                         <IconComponent className="w-3.5 h-3.5" strokeWidth={1.5} />
                       )}

@@ -1,6 +1,8 @@
 "use client";
 
+import type { ComponentType } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   Home,
   UtensilsCrossed,
@@ -14,6 +16,7 @@ import {
 import { MOCK_CIRCULAR_CATEGORIES } from "@/lib/mock-data";
 
 import { PerfumeIcon } from "./PerfumeIcon";
+import { getCustomCategoryIcon } from "@/lib/category-icons";
 
 import { Category } from "@/types";
 
@@ -22,7 +25,7 @@ interface CategoryPillsProps {
   categories?: Category[];
 }
 
-const ICON_MAP: Record<string, any> = {
+const ICON_MAP: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
   Home,
   UtensilsCrossed,
   Shirt,
@@ -60,6 +63,7 @@ export function CategoryPills({ activeSlug, categories }: CategoryPillsProps) {
       <div className="flex items-center justify-between gap-3 overflow-x-auto no-scrollbar py-2 px-1 sm:justify-center sm:gap-6 md:gap-7">
         {items.map((item) => {
           const IconComponent = ICON_MAP[item.icon] || Home;
+          const customIcon = getCustomCategoryIcon(item);
           const isActive = activeSlug === item.slug;
 
           return (
@@ -79,11 +83,13 @@ export function CategoryPills({ activeSlug, categories }: CategoryPillsProps) {
                 }`}
                 style={item.customBg ? { backgroundColor: item.customBg } : undefined}
               >
-                {item.image_url ? (
-                  <img
-                    src={item.image_url}
+                {customIcon ? (
+                  <Image
+                    src={customIcon}
                     alt={item.name}
-                    className="w-7 h-7 sm:w-8 sm:h-8 object-contain group-hover:scale-110 transition-transform"
+                    width={48}
+                    height={48}
+                    className="w-9 h-9 sm:w-10 sm:h-10 object-contain group-hover:scale-110 transition-transform"
                   />
                 ) : (
                   <IconComponent

@@ -1,7 +1,8 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, type ComponentType } from "react";
 import Link from "next/link";
+import Image from "next/image";
 import {
   X,
   Home,
@@ -23,6 +24,7 @@ import { Category } from "@/types";
 import { getActiveCategoriesAction } from "@/app/actions/categories";
 import { Logo } from "./Logo";
 import { PerfumeIcon } from "./PerfumeIcon";
+import { getCustomCategoryIcon, NAV_ICONS } from "@/lib/category-icons";
 
 interface MobileCategoryDrawerProps {
   isOpen: boolean;
@@ -32,7 +34,7 @@ interface MobileCategoryDrawerProps {
   categories?: Category[];
 }
 
-const ICON_MAP: Record<string, any> = {
+const ICON_MAP: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
   Home,
   UtensilsCrossed,
   Shirt,
@@ -54,16 +56,11 @@ export function MobileCategoryDrawer({
   storeName,
   categories: initialCategories = [],
 }: MobileCategoryDrawerProps) {
-  const [categories, setCategories] = useState<Category[]>(() =>
-    (initialCategories || []).filter((c) => c.is_active !== false)
-  );
-
-  // Sync with initialCategories prop
-  useEffect(() => {
-    if (initialCategories && initialCategories.length > 0) {
-      setCategories(initialCategories.filter((c) => c.is_active !== false));
-    }
-  }, [initialCategories]);
+  const [fetchedCategories, setFetchedCategories] = useState<Category[]>([]);
+  const categories =
+    initialCategories && initialCategories.length > 0
+      ? initialCategories.filter((c) => c.is_active !== false)
+      : fetchedCategories;
 
   // Fetch active categories if empty when opened
   useEffect(() => {
@@ -71,7 +68,7 @@ export function MobileCategoryDrawer({
       getActiveCategoriesAction()
         .then((cats) => {
           if (cats && cats.length > 0) {
-            setCategories(cats.filter((c) => c.is_active !== false));
+            setFetchedCategories(cats.filter((c) => c.is_active !== false));
           }
         })
         .catch((err) => {
@@ -137,8 +134,14 @@ export function MobileCategoryDrawer({
                 className="flex items-center justify-between px-3.5 py-3 hover:bg-[#EEEAFB] text-[#2E2A3B] transition-colors group"
               >
                 <div className="flex items-center gap-3">
-                  <div className="w-8 h-8 rounded-lg bg-[#EEEAFB] flex items-center justify-center text-[#6D4BB8] group-hover:bg-[#6D4BB8] group-hover:text-white transition-colors">
-                    <Grid className="w-4 h-4" strokeWidth={1.6} />
+                  <div className="w-8 h-8 rounded-lg bg-[#EEEAFB] flex items-center justify-center overflow-hidden border border-black/5">
+                    <Image
+                      src={NAV_ICONS.categories}
+                      alt="Todos los productos"
+                      width={24}
+                      height={24}
+                      className="w-5.5 h-5.5 object-contain group-hover:scale-105 transition-transform"
+                    />
                   </div>
                   <div>
                     <span className="text-sm font-bold group-hover:text-[#6D4BB8] block">
@@ -155,6 +158,7 @@ export function MobileCategoryDrawer({
               {/* Categorías Activas */}
               {activeCategories.map((cat) => {
                 const IconComponent = ICON_MAP[cat.icon] || Grid;
+                const customIcon = getCustomCategoryIcon(cat);
                 return (
                   <Link
                     key={cat.id || cat.slug}
@@ -167,11 +171,13 @@ export function MobileCategoryDrawer({
                         className="w-8 h-8 rounded-lg flex items-center justify-center text-[#6D4BB8] group-hover:scale-105 transition-all overflow-hidden shrink-0 border border-black/5"
                         style={{ backgroundColor: cat.color || "#FCE4EF" }}
                       >
-                        {cat.image_url ? (
-                          <img
-                            src={cat.image_url}
+                        {customIcon ? (
+                          <Image
+                            src={customIcon}
                             alt={cat.name}
-                            className="w-5 h-5 object-contain"
+                            width={28}
+                            height={28}
+                            className="w-6 h-6 object-contain"
                           />
                         ) : (
                           <IconComponent className="w-4 h-4" strokeWidth={1.5} />
