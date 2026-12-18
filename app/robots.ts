@@ -1,13 +1,22 @@
 import { MetadataRoute } from "next";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export default function robots(): MetadataRoute.Robots {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://alyshop.co";
+  const baseUrl = getPublicSiteUrl();
 
   return {
     rules: [
       {
         userAgent: "*",
-        allow: ["/", "/categoria/", "/producto/", "/buscar", "/preguntas-frecuentes"],
+        allow: [
+          "/",
+          "/categoria/",
+          "/producto/",
+          "/buscar",
+          "/preguntas-frecuentes",
+          "/soporte",
+          "/privacidad",
+        ],
         disallow: ["/admin/", "/api/", "/pedido/"],
       },
     ],

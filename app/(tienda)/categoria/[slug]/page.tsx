@@ -2,12 +2,13 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { getCategories, getProductsByCategory } from "@/lib/supabase/queries";
 import { CategoryView } from "@/components/tienda/CategoryView";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 interface CategoryPageProps {
   params: Promise<{ slug: string }>;
 }
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://alyshop.co";
+const baseUrl = getPublicSiteUrl();
 
 export async function generateMetadata({
   params,

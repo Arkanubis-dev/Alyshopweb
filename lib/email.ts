@@ -1,5 +1,6 @@
 import { Order, OrderStatus } from "@/types";
 import { formatCOP } from "@/lib/utils";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 interface EmailPayload {
   to: string | string[];
@@ -10,14 +11,9 @@ interface EmailPayload {
 
 const DEFAULT_ADMIN_EMAIL = "admin@alyshopoficial.com";
 const DEFAULT_FROM_EMAIL = "alyshop Colombia <notificaciones@alyshopoficial.com>";
-const DEFAULT_SITE_URL = "https://www.alyshopoficial.com";
 
 export function getAdminNotificationEmail(): string {
   return process.env.ADMIN_NOTIFICATION_EMAIL?.trim() || DEFAULT_ADMIN_EMAIL;
-}
-
-export function getPublicSiteUrl(): string {
-  return (process.env.NEXT_PUBLIC_SITE_URL || DEFAULT_SITE_URL).replace(/\/+$/, "");
 }
 
 function escapeHtml(value: unknown): string {

@@ -2,6 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Pacifico, Nunito } from "next/font/google";
 import { getAdminSettingsAction } from "@/app/actions/settings";
 import { generateThemeCSS } from "@/lib/theme-palettes";
+import { getPublicSiteUrl } from "@/lib/site-url";
 import "./globals.css";
 
 const pacifico = Pacifico({
@@ -17,7 +18,7 @@ const nunito = Nunito({
   display: "swap",
 });
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://alyshop.co";
+const baseUrl = getPublicSiteUrl();
 
 export const viewport: Viewport = {
   width: "device-width",

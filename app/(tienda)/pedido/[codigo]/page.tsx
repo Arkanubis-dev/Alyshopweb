@@ -5,6 +5,7 @@ import { getOrderByCodeAndToken } from "@/lib/supabase/orders";
 import { getStoreSettings } from "@/lib/supabase/queries";
 import { InvoiceView } from "@/components/tienda/InvoiceView";
 import { formatCOP } from "@/lib/utils";
+import { resolveRequestSiteUrl } from "@/lib/site-url";
 
 interface OrderPageProps {
   params: Promise<{ codigo: string }>;
@@ -63,7 +64,7 @@ export default async function OrderPage({
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ||
     "573213052913";
 
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const siteUrl = await resolveRequestSiteUrl();
   const dateFormatted = new Date(order.created_at).toLocaleDateString("es-CO", {
     day: "2-digit",
     month: "2-digit",

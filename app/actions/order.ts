@@ -11,6 +11,7 @@ import { Order, OrderItem } from "@/types";
 import { saveFallbackOrder } from "@/lib/orders-cache";
 import { recordOrderCustomerAction } from "./customers";
 import { sendNewOrderEmails } from "@/lib/email";
+import { resolveRequestSiteUrl } from "@/lib/site-url";
 import crypto from "crypto";
 
 interface CartInputItem {
@@ -75,7 +76,7 @@ export async function createOrderAction(
     settings?.whatsapp?.number ||
     process.env.NEXT_PUBLIC_WHATSAPP_NUMBER ||
     "573213052913";
-  const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
+  const siteUrl = await resolveRequestSiteUrl();
 
   const fullAddress = data.address + (data.indications ? ` (${data.indications})` : "");
   const deliveryText =

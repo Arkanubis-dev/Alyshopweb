@@ -1,10 +1,11 @@
 import { MetadataRoute } from "next";
 import { getCategories, getProductsByCategory } from "@/lib/supabase/queries";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 export const dynamic = "force-dynamic";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
-  const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://alyshop.co";
+  const baseUrl = getPublicSiteUrl();
 
   // Base static routes
   const staticRoutes: MetadataRoute.Sitemap = [

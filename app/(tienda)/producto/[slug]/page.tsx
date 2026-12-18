@@ -7,12 +7,13 @@ import {
 } from "@/lib/supabase/queries";
 import { ProductDetailView } from "@/components/tienda/ProductDetailView";
 import { formatCOP } from "@/lib/utils";
+import { getPublicSiteUrl } from "@/lib/site-url";
 
 interface ProductPageProps {
   params: Promise<{ slug: string }>;
 }
 
-const baseUrl = process.env.NEXT_PUBLIC_SITE_URL || "https://alyshop.co";
+const baseUrl = getPublicSiteUrl();
 
 export async function generateMetadata({
   params,
