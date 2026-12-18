@@ -4,12 +4,16 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { AbandonedCartItemSnapshot, AbandonedCartRecord } from "@/types";
 import { processAbandonedCartReminders } from "@/lib/abandoned-carts";
+import { checkIsAdmin } from "./auth";
 
 export async function getAbandonedCartsAction(): Promise<{
   carts: AbandonedCartRecord[];
   error?: string;
 }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { carts: [], error: "Acceso no autorizado." };
+    }
     const admin = createAdminClient();
     if (!admin) return { carts: [] };
 
@@ -53,12 +57,28 @@ export async function getAbandonedCartsAction(): Promise<{
 }
 
 export async function sendPendingAbandonedRemindersAction() {
+  if (!(await checkIsAdmin())) {
+    return {
+      processed: 0,
+      emailsSent: 0,
+      pushesSent: 0,
+      error: "Acceso no autorizado.",
+    };
+  }
   const res = await processAbandonedCartReminders({ minIdleMinutes: 30 });
   revalidatePath("/admin/carritos");
   return res;
 }
 
 export async function sendSingleCartReminderAction(cartId: string) {
+  if (!(await checkIsAdmin())) {
+    return {
+      processed: 0,
+      emailsSent: 0,
+      pushesSent: 0,
+      error: "Acceso no autorizado.",
+    };
+  }
   const res = await processAbandonedCartReminders({
     minIdleMinutes: 0,
     singleCartId: cartId,
@@ -71,6 +91,9 @@ export async function markAbandonedCartRecoveredAction(
   cartId: string
 ): Promise<{ success: boolean }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false };
+    }
     const admin = createAdminClient();
     if (!admin) return { success: false };
     await admin

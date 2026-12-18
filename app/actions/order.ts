@@ -9,11 +9,12 @@ import { MOCK_PRODUCTS } from "@/lib/mock-data";
 import { formatCOP } from "@/lib/utils";
 import { Order, OrderItem } from "@/types";
 import { saveFallbackOrder } from "@/lib/orders-cache";
-import { recordOrderCustomerAction } from "./customers";
+import { recordOrderCustomerInternal } from "@/lib/customers-service";
 import { sendNewOrderEmails } from "@/lib/email";
 import { resolveRequestSiteUrl } from "@/lib/site-url";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
-import { incrementCouponUsage, validateCouponAction } from "./coupons";
+import { validateCouponAction } from "./coupons";
+import { incrementCouponUsageInternal } from "@/lib/coupons-service";
 import { markCustomerCartRecovered } from "@/lib/abandoned-carts";
 import crypto from "crypto";
 
@@ -293,7 +294,7 @@ export async function createOrderAction(
                 .eq("code", orderCode);
             }
           } catch {}
-          await incrementCouponUsage(appliedCouponCode);
+          await incrementCouponUsageInternal(appliedCouponCode);
         }
 
         const savedOrder: Order = {
@@ -332,7 +333,7 @@ export async function createOrderAction(
         saveFallbackOrder(savedOrder);
 
         // Registrar cliente (nuevo o actualización) para futuras campañas publicitarias
-        await recordOrderCustomerAction({
+        await recordOrderCustomerInternal({
           id_number: data.customer_id_number,
           name: data.customer_name,
           email: data.customer_email,
@@ -418,7 +419,7 @@ export async function createOrderAction(
     const shippingCost = 0;
     const total = Math.max(0, subtotal - discountAmount) + shippingCost;
     if (appliedCouponCode) {
-      await incrementCouponUsage(appliedCouponCode);
+      await incrementCouponUsageInternal(appliedCouponCode);
     }
 
     const orderItems: OrderItem[] = cartItems.map((item, idx) => ({
@@ -458,7 +459,7 @@ export async function createOrderAction(
     saveFallbackOrder(newOrder);
 
     // Registrar cliente en base de datos publicitaria
-    await recordOrderCustomerAction({
+    await recordOrderCustomerInternal({
       id_number: data.customer_id_number,
       name: data.customer_name,
       email: data.customer_email,

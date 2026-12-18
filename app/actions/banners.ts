@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { BannerSlide } from "@/types";
 import { MOCK_BANNERS } from "@/lib/mock-data";
+import { checkIsAdmin, requireAdmin } from "./auth";
 
 const globalForBanners = global as unknown as { adminBanners: BannerSlide[] };
 const adminBannersStore =
@@ -14,6 +15,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export async function getAllAdminBannersAction(): Promise<BannerSlide[]> {
+  await requireAdmin();
   try {
     const supabase = createAdminClient();
     if (supabase) {
@@ -57,6 +59,9 @@ export async function saveBannerAction(bannerData: Partial<BannerSlide>): Promis
   banner?: BannerSlide;
 }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const isNew = !bannerData.id || bannerData.id.startsWith("temp-");
     let bannerId = isNew ? `banner-${Date.now()}` : bannerData.id!;
 
@@ -155,6 +160,9 @@ export async function saveBannerAction(bannerData: Partial<BannerSlide>): Promis
 
 export async function deleteBannerAction(bannerId: string): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       await supabase.from("banners").delete().eq("id", bannerId);
@@ -178,6 +186,9 @@ export async function toggleBannerStatusAction(
   is_active: boolean
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       await supabase.from("banners").update({ is_active }).eq("id", bannerId);

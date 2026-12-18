@@ -6,6 +6,7 @@ import { Product } from "@/types";
 import { MOCK_PRODUCTS } from "@/lib/mock-data";
 import { getSubcategoriesConfig, getAllAdminCategories } from "./categories";
 import { getCanonicalSubcategoryName, normalizeSubcategory } from "@/lib/subcategories";
+import { checkIsAdmin, requireAdmin } from "./auth";
 
 // Fallback products in-memory store for local demo mode
 const globalForProducts = global as unknown as { adminProducts: Product[] };
@@ -17,6 +18,7 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 export async function getAllAdminProducts(): Promise<Product[]> {
+  await requireAdmin();
   try {
     const supabase = createAdminClient();
     if (supabase) {
@@ -94,6 +96,9 @@ export async function saveProductAction(productData: Partial<Product>): Promise<
   product?: Product;
 }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const isNew = !productData.id || productData.id.startsWith("temp-");
     const productId = isNew ? `prod-${Date.now()}` : productData.id!;
 
@@ -214,6 +219,9 @@ export async function deleteProductAction(
   deactivateOnly: boolean = false
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       if (deactivateOnly) {
@@ -252,6 +260,9 @@ export async function duplicateProductAction(productId: string): Promise<{
   success: boolean;
   error?: string;
 }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
   const original = adminProductsStore.find((p) => p.id === productId);
   if (!original) return { success: false, error: "Producto original no encontrado" };
 
@@ -273,6 +284,9 @@ export async function toggleProductFieldAction(
   newValue: boolean
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       await supabase
@@ -301,6 +315,9 @@ export async function uploadProductImageAction(
   formData: FormData
 ): Promise<{ success: boolean; url?: string; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const file = formData.get("file") as File;
     if (!file) return { success: false, error: "No se seleccionó archivo" };
 
@@ -341,6 +358,9 @@ export async function reorderProductsAction(
   orderedIds: string[]
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase && orderedIds.length > 0) {
       const { error } = await supabase.from("settings").upsert({
@@ -374,6 +394,9 @@ export async function bulkUpdateProductStatusAction(
   isActive: boolean
 ): Promise<{ success: boolean; count: number; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, count: 0, error: "Acceso no autorizado." };
+    }
     if (!productIds || productIds.length === 0) {
       return { success: true, count: 0 };
     }
@@ -409,6 +432,9 @@ export async function bulkDeleteProductsAction(
   productIds: string[]
 ): Promise<{ success: boolean; count: number; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, count: 0, error: "Acceso no autorizado." };
+    }
     if (!productIds || productIds.length === 0) {
       return { success: true, count: 0 };
     }
@@ -475,6 +501,9 @@ export async function bulkUpdateProductCategoryAction(
   }>;
 }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, count: 0, error: "Acceso no autorizado." };
+    }
     if (!productIds || productIds.length === 0) {
       return { success: true, count: 0, updatedProducts: [] };
     }
@@ -605,6 +634,9 @@ export async function bulkImportProductsAction(
   items: BulkProductInput[]
 ): Promise<{ success: boolean; count: number; error?: string; createdProducts?: Product[] }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, count: 0, error: "Acceso no autorizado." };
+    }
     if (!items || items.length === 0) {
       return { success: true, count: 0, createdProducts: [] };
     }
@@ -757,6 +789,9 @@ export async function bulkAttachProductImagesAction(
   attachments: BulkImageAttachment[]
 ): Promise<{ success: boolean; count: number; error?: string; updatedProducts?: Product[] }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, count: 0, error: "Acceso no autorizado." };
+    }
     if (!attachments || attachments.length === 0) {
       return { success: true, count: 0, updatedProducts: [] };
     }

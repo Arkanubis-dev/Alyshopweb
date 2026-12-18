@@ -2,6 +2,11 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import {
+  ADMIN_SESSION_COOKIE,
+  createAdminSessionToken,
+  verifyAdminSessionToken,
+} from "@/lib/admin-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 
@@ -52,19 +57,42 @@ export async function loginAdminAction(
           }
 
           if (!profile) {
+            // Solo permitir bootstrap inicial si todavía no existe ningún admin en profiles
+            const { count } = await adminSupabase
+              .from("profiles")
+              .select("id", { count: "exact", head: true })
+              .eq("role", "admin");
+
+            if ((count ?? 0) > 0) {
+              await supabase.auth.signOut();
+              return {
+                success: false,
+                error: "Acceso denegado: tu cuenta no tiene rol de administrador.",
+              };
+            }
+
             await adminSupabase.from("profiles").insert({
               id: data.user.id,
-              nombre: data.user.user_metadata?.full_name || email.split("@")[0] || "Administrador",
+              nombre:
+                data.user.user_metadata?.full_name ||
+                email.split("@")[0] ||
+                "Administrador",
               role: "admin",
             });
           }
+        } else {
+          return {
+            success: false,
+            error: "Falta configuración de servicio de administrador en el servidor.",
+          };
         }
 
-        // Set demo admin cookie as well for hybrid environments
+        const signedToken = await createAdminSessionToken(data.user.id);
         const cookieStore = await cookies();
-        cookieStore.set("alyshop_admin_session", "true", {
+        cookieStore.set(ADMIN_SESSION_COOKIE, signedToken, {
           path: "/",
           httpOnly: true,
+          sameSite: "lax",
           secure: process.env.NODE_ENV === "production",
           maxAge: 60 * 60 * 24 * 7, // 7 days
         });
@@ -73,16 +101,20 @@ export async function loginAdminAction(
       }
     }
 
-    // Modo local / demostración sin credenciales de Supabase aún vinculadas
+    // Modo demostración permitido ÚNICAMENTE fuera de producción y sin Supabase configurado
     if (
+      process.env.NODE_ENV !== "production" &&
+      !supabase &&
       (email === "admin@alyshop.co" || email === "admin@alyshop.com" || email === "admin") &&
       (password === "admin123" || password === "alyshop2026")
     ) {
+      const signedToken = await createAdminSessionToken("local-dev-admin");
       const cookieStore = await cookies();
-      cookieStore.set("alyshop_admin_session", "true", {
+      cookieStore.set(ADMIN_SESSION_COOKIE, signedToken, {
         path: "/",
         httpOnly: true,
-        secure: process.env.NODE_ENV === "production",
+        sameSite: "lax",
+        secure: false,
         maxAge: 60 * 60 * 24 * 7,
       });
 
@@ -91,12 +123,14 @@ export async function loginAdminAction(
 
     return {
       success: false,
-      error:
-        "Usuario o contraseña incorrectos. En modo local puedes usar: admin@alyshop.co con admin123",
+      error: "Correo o contraseña incorrectos.",
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Login error:", err);
-    return { success: false, error: err.message || "Error al iniciar sesión" };
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : "Error al iniciar sesión",
+    };
   }
 }
 
@@ -107,7 +141,7 @@ export async function logoutAdminAction() {
       await supabase.auth.signOut();
     }
     const cookieStore = await cookies();
-    cookieStore.delete("alyshop_admin_session");
+    cookieStore.delete(ADMIN_SESSION_COOKIE);
   } catch (err) {
     console.error("Logout error:", err);
   }
@@ -118,7 +152,9 @@ export async function logoutAdminAction() {
 export async function checkIsAdmin(): Promise<boolean> {
   try {
     const cookieStore = await cookies();
-    if (cookieStore.get("alyshop_admin_session")?.value === "true") {
+    const rawCookie = cookieStore.get(ADMIN_SESSION_COOKIE)?.value;
+    const verified = await verifyAdminSessionToken(rawCookie);
+    if (verified.valid) {
       return true;
     }
 
@@ -126,19 +162,29 @@ export async function checkIsAdmin(): Promise<boolean> {
     if (!supabase) return false;
 
     const {
-      data: { session },
-    } = await supabase.auth.getSession();
+      data: { user },
+    } = await supabase.auth.getUser();
 
-    if (!session) return false;
+    if (!user) return false;
 
-    const { data: profile } = await supabase
+    const adminSupabase = createAdminClient();
+    if (!adminSupabase) return false;
+
+    const { data: profile } = await adminSupabase
       .from("profiles")
       .select("role")
-      .eq("id", session.user.id)
+      .eq("id", user.id)
       .single();
 
     return profile?.role === "admin";
   } catch {
     return false;
+  }
+}
+
+export async function requireAdmin(): Promise<void> {
+  const ok = await checkIsAdmin();
+  if (!ok) {
+    throw new Error("Acceso no autorizado: se requiere sesión de administrador.");
   }
 }

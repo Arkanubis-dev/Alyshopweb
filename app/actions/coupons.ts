@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { Coupon, FlashDealsConfig } from "@/types";
 import { calculateCouponDiscount } from "@/lib/promotions";
+import { checkIsAdmin, requireAdmin } from "./auth";
 
 const DEFAULT_FLASH_DEALS: FlashDealsConfig = {
   enabled: true,
@@ -108,35 +109,8 @@ export async function validateCouponAction(
   return { valid: true, coupon: found, discountAmount };
 }
 
-export async function incrementCouponUsage(code: string): Promise<void> {
-  const cleanCode = code.trim().toUpperCase();
-  if (!cleanCode) return;
-
-  try {
-    const supabase = createAdminClient();
-    if (supabase) {
-      const { data } = await supabase
-        .from("coupons")
-        .select("id, used_count")
-        .eq("code", cleanCode)
-        .maybeSingle();
-
-      if (data) {
-        await supabase
-          .from("coupons")
-          .update({ used_count: (Number(data.used_count) || 0) + 1 })
-          .eq("id", data.id);
-      }
-    }
-  } catch {
-    // No bloquear pedido si falla el incremento
-  }
-
-  const fb = fallbackCouponsStore.find((c) => c.code === cleanCode);
-  if (fb) fb.used_count += 1;
-}
-
 export async function getAllCouponsAction(): Promise<Coupon[]> {
+  await requireAdmin();
   try {
     const supabase = createAdminClient();
     if (supabase) {
@@ -169,6 +143,9 @@ export interface CreateCouponInput {
 export async function createCouponAction(
   input: CreateCouponInput
 ): Promise<{ success: boolean; coupon?: Coupon; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
   const code = input.code.trim().toUpperCase().replace(/\s+/g, "");
   if (code.length < 3) {
     return { success: false, error: "El código debe tener al menos 3 caracteres." };
@@ -249,6 +226,9 @@ export async function toggleCouponAction(
   isActive: boolean
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       const { error } = await supabase
@@ -274,6 +254,9 @@ export async function deleteCouponAction(
   id: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       const { error } = await supabase.from("coupons").delete().eq("id", id);
@@ -325,6 +308,9 @@ export async function saveFlashDealsConfigAction(
   config: FlashDealsConfig
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (!supabase) {
       return { success: false, error: "Supabase no configurado." };

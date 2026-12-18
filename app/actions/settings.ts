@@ -3,6 +3,7 @@
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { StoreSettings } from "@/types";
+import { checkIsAdmin } from "./auth";
 
 const DEFAULT_SETTINGS: StoreSettings = {
   name: "alyshop",
@@ -75,6 +76,9 @@ export async function saveAdminSettingsAction(
   newSettings: StoreSettings
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       await supabase.from("settings").upsert([

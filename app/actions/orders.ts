@@ -7,7 +7,8 @@ import { Order, OrderStatus, UpdateOrderInput } from "@/types";
 import { fallbackOrders, getAllFallbackOrders, removeFallbackOrder, saveFallbackOrder } from "@/lib/orders-cache";
 import { updateProductStockAction } from "./inventory";
 import { getAllAdminProducts } from "./products";
-import { recordOrderCustomerAction } from "./customers";
+import { recordOrderCustomerInternal } from "@/lib/customers-service";
+import { checkIsAdmin, requireAdmin } from "./auth";
 import {
   sendNewOrderEmails,
   sendOrderDeletedAdminEmail,
@@ -16,6 +17,7 @@ import {
 } from "@/lib/email";
 
 export async function getAllAdminOrdersAction(): Promise<Order[]> {
+  await requireAdmin();
   try {
     const supabase = createAdminClient();
     const ordersMap = new Map<string, Order>();
@@ -103,6 +105,9 @@ export async function updateOrderStatusAction(
   newStatus: OrderStatus
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const orders = await getAllAdminOrdersAction();
     const order = orders.find((o) => o.id === orderId || o.code === orderId);
     if (!order) return { success: false, error: "Pedido no encontrado" };
@@ -217,6 +222,9 @@ export async function updateOrderDetailsAction(
   internalNotes?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const orders = await getAllAdminOrdersAction();
     const order = orders.find((o) => o.id === orderId || o.code === orderId);
     if (!order) return { success: false, error: "Pedido no encontrado" };
@@ -257,6 +265,9 @@ export async function updateFullOrderAction(
   input: UpdateOrderInput
 ): Promise<{ success: boolean; error?: string; order?: Order }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const orders = await getAllAdminOrdersAction();
     const order = orders.find((o) => o.id === orderId || o.code === orderId);
     if (!order) return { success: false, error: "Pedido no encontrado" };
@@ -416,6 +427,9 @@ export async function deleteOrderAction(
   orderId: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const orders = await getAllAdminOrdersAction();
     const order = orders.find((o) => o.id === orderId || o.code === orderId);
 
@@ -485,6 +499,9 @@ export async function createManualOrderAction(
   input: CreateManualOrderInput
 ): Promise<{ success: boolean; error?: string; order?: Order }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     if (!input.customer_name?.trim() || !input.customer_phone?.trim()) {
       return { success: false, error: "Nombre y celular del cliente son requeridos" };
     }
@@ -675,7 +692,7 @@ export async function createManualOrderAction(
     saveFallbackOrder(createdOrder);
 
     // Registrar SIEMPRE al cliente en la base de datos publicitaria (Automático)
-    await recordOrderCustomerAction({
+    await recordOrderCustomerInternal({
       id_number: input.customer_id_number?.trim() || `CC-${input.customer_phone.trim()}`,
       name: input.customer_name.trim(),
       email: input.customer_email?.trim() || "",
@@ -722,6 +739,9 @@ export async function splitOrderAction(
   input: SplitOrderInput
 ): Promise<{ success: boolean; error?: string; originalOrder?: Order; newOrder?: Order }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const orders = await getAllAdminOrdersAction();
     const originalOrder = orders.find(
       (o) => o.id === input.originalOrderId || o.code === input.originalOrderId
@@ -1029,6 +1049,9 @@ export async function revertItemTransferAction(
   itemId: string
 ): Promise<{ success: boolean; error?: string; order?: Order }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const orders = await getAllAdminOrdersAction();
     const order = orders.find((o) => o.id === originalOrderId || o.code === originalOrderId);
     if (!order) return { success: false, error: "Pedido no encontrado" };

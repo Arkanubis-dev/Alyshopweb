@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { Category } from "@/types";
 import { MOCK_CATEGORIES } from "@/lib/mock-data";
+import { checkIsAdmin, requireAdmin } from "./auth";
 
 // Fallback in-memory categories store
 const globalForCategories = global as unknown as { adminCategories: Category[] };
@@ -50,7 +51,7 @@ export async function getCategoryIconsConfig(supabaseClient?: any): Promise<Reco
   }
 }
 
-export async function getAllAdminCategories(): Promise<Category[]> {
+async function fetchAllCategoriesInternal(): Promise<Category[]> {
   try {
     const supabase = createAdminClient();
     if (supabase) {
@@ -85,12 +86,20 @@ export async function getAllAdminCategories(): Promise<Category[]> {
   }
 }
 
+export async function getAllAdminCategories(): Promise<Category[]> {
+  await requireAdmin();
+  return fetchAllCategoriesInternal();
+}
+
 export async function saveCategoryAction(categoryData: Partial<Category>): Promise<{
   success: boolean;
   error?: string;
   category?: Category;
 }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const isNew = !categoryData.id || categoryData.id.startsWith("temp-");
     const categoryId = isNew ? `cat-${Date.now()}` : categoryData.id!;
 
@@ -173,6 +182,9 @@ export async function deleteCategoryAction(
   moveToCategoryId?: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       if (moveToCategoryId) {
@@ -227,6 +239,9 @@ export async function toggleCategoryStatusAction(
   is_active: boolean
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase) {
       await supabase
@@ -252,6 +267,9 @@ export async function reorderCategoriesAction(
   orderedIds: string[]
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (supabase && orderedIds.length > 0) {
       const updates = orderedIds.map((id, index) =>
@@ -287,6 +305,9 @@ export async function bulkAddSubcategoryAction(
   subcategoryName: string
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     const trimmed = subcategoryName.trim();
     if (!trimmed || !categoryIds || categoryIds.length === 0) {
       return { success: false, error: "Datos de subcategoría inválidos" };
@@ -329,7 +350,7 @@ export async function bulkAddSubcategoryAction(
 
 export async function getActiveCategoriesAction(): Promise<Category[]> {
   try {
-    const all = await getAllAdminCategories();
+    const all = await fetchAllCategoriesInternal();
     return all.filter((c) => c.is_active !== false);
   } catch (err) {
     console.error("Error in getActiveCategoriesAction:", err);
@@ -344,6 +365,9 @@ export async function validateAndSyncSubcategoriesAction(): Promise<{
   categories?: Category[];
 }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, fixedCount: 0, error: "Acceso no autorizado." };
+    }
     const supabase = createAdminClient();
     if (!supabase) {
       return { success: true, fixedCount: 0, categories: adminCategoriesStore };

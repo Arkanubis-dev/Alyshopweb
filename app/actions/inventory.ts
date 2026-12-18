@@ -5,6 +5,7 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { InventoryMovement } from "@/types";
 import { getAllAdminProducts } from "./products";
 import { sendLowStockAlertEmail } from "@/lib/email";
+import { checkIsAdmin, requireAdmin } from "./auth";
 
 // Fallback in-memory movements store
 const globalForMovements = global as unknown as { adminMovements: InventoryMovement[] };
@@ -38,6 +39,7 @@ if (process.env.NODE_ENV !== "production") {
 export async function getInventoryMovementsAction(
   productId?: string
 ): Promise<InventoryMovement[]> {
+  await requireAdmin();
   try {
     const supabase = createAdminClient();
     if (supabase) {
@@ -86,6 +88,9 @@ export async function updateProductStockAction(
   type: "entrada" | "salida" | "ajuste" | "devolucion" = "ajuste"
 ): Promise<{ success: boolean; error?: string }> {
   try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
     if (newStock < 0) {
       return { success: false, error: "El stock no puede ser negativo" };
     }
