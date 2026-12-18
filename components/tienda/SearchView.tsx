@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { Search, ChevronRight, Filter, X, ArrowUpDown } from "lucide-react";
 import { Product } from "@/types";
 import { ProductCard } from "./ProductCard";
+import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
 import { CustomerPagination, CustomerPageSizeOption } from "./CustomerPagination";
 
 interface SearchViewProps {
@@ -176,13 +177,13 @@ export function SearchView({ initialQuery, initialProducts }: SearchViewProps) {
       {/* Results Grid */}
       {filteredProducts.length > 0 ? (
         <div className="space-y-6">
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
+          <ResponsiveProductGrid webGridClassName="grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
             {paginatedProducts.map((product) => (
               <div key={product.id} className="h-full">
                 <ProductCard product={product} />
               </div>
             ))}
-          </div>
+          </ResponsiveProductGrid>
 
           {/* Customer Pagination */}
           <CustomerPagination

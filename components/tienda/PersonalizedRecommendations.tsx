@@ -6,6 +6,7 @@ import { Product } from "@/types";
 import { useHistoryStore } from "@/store/useHistoryStore";
 import { useCartStore } from "@/store/useCartStore";
 import { ProductCard } from "./ProductCard";
+import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
 
 interface PersonalizedRecommendationsProps {
   catalogProducts: Product[];
@@ -96,13 +97,13 @@ export function PersonalizedRecommendations({
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4.5">
+          <ResponsiveProductGrid webGridClassName="grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4.5">
             {visibleRecent.map((prod) => (
               <div key={prod.id} className="h-full">
                 <ProductCard product={prod} />
               </div>
             ))}
-          </div>
+          </ResponsiveProductGrid>
         </section>
       )}
 
@@ -115,13 +116,13 @@ export function PersonalizedRecommendations({
             </h2>
           </div>
 
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4.5">
+          <ResponsiveProductGrid webGridClassName="grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4.5">
             {recommended.map((prod) => (
               <div key={prod.id} className="h-full">
                 <ProductCard product={prod} />
               </div>
             ))}
-          </div>
+          </ResponsiveProductGrid>
         </section>
       )}
     </div>

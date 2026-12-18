@@ -5,6 +5,7 @@ import Link from "next/link";
 import { Zap, Clock, ArrowRight } from "lucide-react";
 import { FlashDealsConfig, Product } from "@/types";
 import { ProductCard } from "./ProductCard";
+import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
 
 interface FlashDealsSectionProps {
   config: FlashDealsConfig;
@@ -92,13 +93,16 @@ export function FlashDealsSection({ config, products }: FlashDealsSectionProps) 
         </div>
       </div>
 
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4 text-[#2E2A3B]">
+      <ResponsiveProductGrid
+        webGridClassName="grid-cols-2 md:grid-cols-4 gap-3 sm:gap-4"
+        className="text-[#2E2A3B]"
+      >
         {products.slice(0, 8).map((prod) => (
           <div key={prod.id} className="h-full">
             <ProductCard product={prod} />
           </div>
         ))}
-      </div>
+      </ResponsiveProductGrid>
     </section>
   );
 }

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { ChevronRight, Sparkles } from "lucide-react";
 import { Product } from "@/types";
 import { ProductCard } from "./ProductCard";
+import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
 
 interface ProductGridProps {
   title?: string;
@@ -34,14 +35,14 @@ export function ProductGrid({
         </Link>
       </div>
 
-      {/* Grid of Product Cards (2 col mobile, 3 col tablet, 4 col desktop) */}
-      <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-4.5">
+      {/* Grid of Product Cards (1 col large in Android app, 2 col web mobile, 3 col tablet, 4 col desktop) */}
+      <ResponsiveProductGrid webGridClassName="grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4 lg:gap-4.5">
         {products.map((product) => (
           <div key={product.id} className="h-full">
             <ProductCard product={product} />
           </div>
         ))}
-      </div>
+      </ResponsiveProductGrid>
     </section>
   );
 }

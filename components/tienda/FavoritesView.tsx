@@ -7,6 +7,7 @@ import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { useCartStore } from "@/store/useCartStore";
 import { Product } from "@/types";
 import { ProductCard } from "./ProductCard";
+import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
 
 interface FavoritesViewProps {
   allProducts: Product[];
@@ -97,7 +98,7 @@ export function FavoritesView({ allProducts, isLiveCatalog = false }: FavoritesV
 
       {/* Loading skeleton, Products Grid, or Empty State */}
       {!hasFavHydrated ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
+        <ResponsiveProductGrid webGridClassName="grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
           {[1, 2, 3, 4].map((n) => (
             <div
               key={n}
@@ -108,15 +109,15 @@ export function FavoritesView({ allProducts, isLiveCatalog = false }: FavoritesV
               <div className="h-4 w-1/2 rounded bg-[#FAF5FB]" />
             </div>
           ))}
-        </div>
+        </ResponsiveProductGrid>
       ) : favoritedProducts.length > 0 ? (
-        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
+        <ResponsiveProductGrid webGridClassName="grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
           {favoritedProducts.map((product) => (
             <div key={product.id} className="h-full">
               <ProductCard product={product} />
             </div>
           ))}
-        </div>
+        </ResponsiveProductGrid>
       ) : (
         <div className="bg-white rounded-3xl border border-[#F0E8F2] p-12 text-center space-y-4 max-w-md mx-auto shadow-xs">
           <div className="w-16 h-16 rounded-full bg-[#FCE4EF] text-[#F472A8] flex items-center justify-center mx-auto">

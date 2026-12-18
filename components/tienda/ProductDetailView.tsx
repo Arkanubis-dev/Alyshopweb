@@ -24,6 +24,7 @@ import { useCartStore } from "@/store/useCartStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { useHistoryStore } from "@/store/useHistoryStore";
 import { ProductCard } from "./ProductCard";
+import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
 import { ProductReviewsSection } from "./ProductReviewsSection";
 import { PersonalizedRecommendations } from "./PersonalizedRecommendations";
 
@@ -423,13 +424,13 @@ export function ProductDetailView({
             </Link>
           </div>
 
-          <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
+          <ResponsiveProductGrid webGridClassName="grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
             {relatedProducts.map((relProduct) => (
               <div key={relProduct.id} className="h-full">
                 <ProductCard product={relProduct} />
               </div>
             ))}
-          </div>
+          </ResponsiveProductGrid>
         </section>
       )}
 
