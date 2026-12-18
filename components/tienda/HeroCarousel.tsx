@@ -3,7 +3,7 @@
 import { useState, useEffect, useCallback, useRef } from "react";
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ChevronLeft, ChevronRight, Sparkles } from "lucide-react";
+import { ArrowRight, ChevronLeft, ChevronRight, Megaphone } from "lucide-react";
 import { BannerSlide } from "@/types";
 
 interface HeroCarouselProps {
@@ -112,7 +112,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                 } flex flex-col justify-center space-y-3 text-left`}
               >
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 backdrop-blur-xs w-fit text-[11px] sm:text-xs font-bold text-[#6D4BB8] shadow-2xs border border-[#EADDF2]">
-                  <Sparkles className="w-3.5 h-3.5 text-[#F472A8] shrink-0" />
+                  <Megaphone className="w-3.5 h-3.5 text-[#F472A8] shrink-0" />
                   <span>{currentSlide.badge_text || "Anuncio alyshop • Envíos Colombia"}</span>
                 </div>
 

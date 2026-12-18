@@ -10,7 +10,6 @@ import {
   Phone,
   Send,
   Smartphone,
-  Sparkles,
   TicketPercent,
   User,
 } from "lucide-react";
@@ -94,7 +93,7 @@ export function BetaTesterSignupView() {
       <div className="lg:col-span-5 space-y-4">
         <div className="bg-gradient-to-br from-[#31104C] via-[#4E237C] to-[#6D4BB8] rounded-3xl p-6 text-white space-y-4 shadow-sm">
           <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/15 text-[11px] font-bold text-[#E6C068]">
-            <Sparkles className="w-3.5 h-3.5" />
+            <Gift className="w-3.5 h-3.5" />
             <span>Recompensas para los primeros testers</span>
           </div>
           <h2 className="text-xl font-extrabold leading-snug">

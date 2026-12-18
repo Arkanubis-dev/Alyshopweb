@@ -1,6 +1,6 @@
 "use client";
 
-import { Truck, Sparkles } from "lucide-react";
+import { Truck, CheckCircle2 } from "lucide-react";
 import { FREE_SHIPPING_THRESHOLD, getFreeShippingProgress } from "@/lib/promotions";
 import { formatCOP } from "@/lib/utils";
 
@@ -36,7 +36,7 @@ export function FreeShippingBar({ amount, compact = false }: FreeShippingBarProp
           }`}
         >
           {qualified ? (
-            <Sparkles className="w-3.5 h-3.5" />
+            <CheckCircle2 className="w-3.5 h-3.5" />
           ) : (
             <Truck className="w-3.5 h-3.5" />
           )}

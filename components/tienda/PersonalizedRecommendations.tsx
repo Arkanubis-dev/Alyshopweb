@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { Sparkles, History } from "lucide-react";
+import { History, ThumbsUp } from "lucide-react";
 import { Product } from "@/types";
 import { useHistoryStore } from "@/store/useHistoryStore";
 import { useCartStore } from "@/store/useCartStore";
@@ -110,7 +110,7 @@ export function PersonalizedRecommendations({
       {recommended.length > 0 && (
         <section className="space-y-4">
           <div className="flex items-center gap-2 pb-1 border-b border-[#F0E8F2]">
-            <Sparkles className="w-4 h-4 text-[#F472A8]" />
+            <ThumbsUp className="w-4 h-4 text-[#F472A8]" />
             <h2 className="text-lg sm:text-xl font-bold text-[#2E2A3B] tracking-tight">
               Recomendado para ti según lo que miraste
             </h2>

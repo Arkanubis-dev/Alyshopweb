@@ -89,7 +89,7 @@ export function CategoryWatermarks() {
               <path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z" />
             </g>
 
-            {/* 5. Belleza (Sparkles) - Magenta / Fucsia */}
+            {/* 5. Belleza (Gem / Diamante) - Magenta / Fucsia */}
             <g
               transform="translate(205, 125) rotate(-8)"
               fill="#D94883"
@@ -100,7 +100,9 @@ export function CategoryWatermarks() {
               strokeLinejoin="round"
               className="opacity-[0.20]"
             >
-              <path d="m12 3-1.9 5.8a2 2 0 0 1-1.3 1.3L3 12l5.8 1.9a2 2 0 0 1 1.3 1.3L12 21l1.9-5.8a2 2 0 0 1 1.3-1.3L21 12l-5.8-1.9a2 2 0 0 1-1.3-1.3Z" />
+              <path d="M6 3h12l4 6-10 13L2 9Z" />
+              <path d="M11 3 8 9l4 13 4-13-3-6" />
+              <path d="M2 9h20" />
             </g>
 
             {/* 6. Tecnología (Headphones) - Azul Zafiro */}

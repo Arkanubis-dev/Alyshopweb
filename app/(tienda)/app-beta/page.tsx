@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import { Sparkles } from "lucide-react";
+import { Smartphone } from "lucide-react";
 import { BetaTesterSignupView } from "@/components/tienda/BetaTesterSignupView";
 
 export const metadata: Metadata = {
@@ -28,7 +28,7 @@ export default function AppBetaPage() {
       <div className="max-w-5xl mx-auto px-4 sm:px-6 space-y-8">
         <div className="text-center space-y-3">
           <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-[#FCE4EF] text-[#6D4BB8] text-xs font-extrabold uppercase tracking-wider">
-            <Sparkles className="w-4 h-4 text-[#F472A8]" />
+            <Smartphone className="w-4 h-4 text-[#F472A8]" />
             <span>Programa Oficial de Beta Testers</span>
           </div>
           <div className="flex justify-center pt-1">

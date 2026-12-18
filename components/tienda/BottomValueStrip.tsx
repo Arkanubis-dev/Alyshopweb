@@ -1,8 +1,9 @@
-import { Sparkles, PackageCheck, Layers } from "lucide-react";
+import type { ComponentType } from "react";
+import { Award, PackageCheck, Layers } from "lucide-react";
 import { MOCK_BOTTOM_VALUES } from "@/lib/mock-data";
 
-const ICON_MAP: Record<string, any> = {
-  Sparkles,
+const ICON_MAP: Record<string, ComponentType<{ className?: string; strokeWidth?: number }>> = {
+  Sparkles: Award,
   PackageCheck,
   Layers,
 };
@@ -13,7 +14,7 @@ export function BottomValueStrip() {
       <div className="max-w-[1400px] mx-auto px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-3 gap-6 md:gap-8">
           {MOCK_BOTTOM_VALUES.map((item) => {
-            const IconComponent = ICON_MAP[item.icon] || Sparkles;
+            const IconComponent = ICON_MAP[item.icon] || Award;
             return (
               <div
                 key={item.id}

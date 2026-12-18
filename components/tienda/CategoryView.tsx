@@ -2,7 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
-import { ChevronRight, SlidersHorizontal, ArrowUpDown, X, Sparkles, Filter } from "lucide-react";
+import { ChevronRight, SlidersHorizontal, ArrowUpDown, X, Tag, Filter } from "lucide-react";
 import { Category, Product } from "@/types";
 import { isSubcategoryMatch } from "@/lib/subcategories";
 import { ProductCard } from "./ProductCard";
@@ -128,7 +128,7 @@ export function CategoryView({
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 relative z-10">
           <div>
             <div className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-white/80 text-[11px] font-bold text-[#6D4BB8] mb-2 shadow-2xs">
-              <Sparkles className="w-3 h-3 text-[#F472A8]" />
+              <Tag className="w-3 h-3 text-[#F472A8]" />
               <span>Catálogo alyshop</span>
             </div>
             <div className="flex items-center gap-3 mt-1">

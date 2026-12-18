@@ -1,6 +1,6 @@
 import Image from "next/image";
 import Link from "next/link";
-import { ArrowRight, ShieldCheck, Sparkles } from "lucide-react";
+import { ArrowRight, BadgeCheck, ShieldCheck } from "lucide-react";
 
 export function PromoBannerCard() {
   return (
@@ -21,7 +21,7 @@ export function PromoBannerCard() {
         </div>
         <div className="min-w-0">
           <div className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-[#E6C068]">
-            <Sparkles className="w-3 h-3" />
+            <BadgeCheck className="w-3 h-3" />
             <span>Tienda Verificada</span>
           </div>
           <h4 className="text-sm font-extrabold leading-tight truncate">

@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ChevronRight, Sparkles } from "lucide-react";
+import { Award, ChevronRight } from "lucide-react";
 import { Product } from "@/types";
 import { ProductCard } from "./ProductCard";
 import { ResponsiveProductGrid } from "./ResponsiveProductGrid";
@@ -20,7 +20,7 @@ export function ProductGrid({
       {/* Section Header */}
       <div className="flex items-center justify-between pb-1 border-b border-[#F0E8F2]">
         <div className="flex items-center gap-2">
-          <Sparkles className="w-4 h-4 text-[#F472A8]" />
+          <Award className="w-4 h-4 text-[#F472A8]" />
           <h2 className="text-lg sm:text-xl font-bold text-[#2E2A3B] tracking-tight">
             {title}
           </h2>
