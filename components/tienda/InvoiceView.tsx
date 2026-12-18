@@ -341,10 +341,26 @@ export function InvoiceView({ order, whatsappUrl }: InvoiceViewProps) {
               <span>Subtotal:</span>
               <span className="font-semibold text-[#2E2A3B]">{formatCOP(order.subtotal)}</span>
             </div>
+            {(order.discount_amount || 0) > 0 && (
+              <div className="flex justify-between text-emerald-700 font-semibold">
+                <span>Cupón {order.coupon_code ? `(${order.coupon_code})` : ""}:</span>
+                <span>-{formatCOP(order.discount_amount || 0)}</span>
+              </div>
+            )}
+            {(order.wallet_amount_used || 0) > 0 && (
+              <div className="flex justify-between text-[#6D4BB8] font-semibold">
+                <span>Monedero virtual:</span>
+                <span>-{formatCOP(order.wallet_amount_used || 0)}</span>
+              </div>
+            )}
             <div className="flex justify-between text-[#7A7590]">
               <span>Costo de envío:</span>
               <span className="font-semibold text-[#28795A]">
-                {order.shipping_cost > 0 ? formatCOP(order.shipping_cost) : "Por confirmar"}
+                {order.shipping_cost > 0
+                  ? formatCOP(order.shipping_cost)
+                  : order.free_shipping_coupon
+                    ? "GRATIS (Cupón)"
+                    : "Por confirmar"}
               </span>
             </div>
             <div className="pt-2 border-t border-[#F0E8F2] flex justify-between items-baseline">

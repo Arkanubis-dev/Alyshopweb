@@ -15,6 +15,7 @@ import { resolveRequestSiteUrl } from "@/lib/site-url";
 import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
 import { validateCouponAction } from "./coupons";
 import { incrementCouponUsageInternal } from "@/lib/coupons-service";
+import { debitWalletForOrder } from "@/lib/wallet-service";
 import { markCustomerCartRecovered } from "@/lib/abandoned-carts";
 import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 import crypto from "crypto";
@@ -38,7 +39,8 @@ export interface CreateOrderResult {
 export async function createOrderAction(
   formData: CheckoutSchemaType,
   cartItems: CartInputItem[],
-  couponCode?: string
+  couponCode?: string,
+  useWallet?: boolean
 ): Promise<CreateOrderResult> {
   // 1. Validar formulario con Zod
   const validation = checkoutSchema.safeParse(formData);
@@ -52,6 +54,7 @@ export async function createOrderAction(
   // 1.1 Verificar sesión autenticada con Google cuando Supabase está configurado
   const userClient = await createClient();
   let verifiedEmail = rawData.customer_email;
+  let verifiedUserId: string | undefined;
   if (userClient) {
     const {
       data: { user },
@@ -64,6 +67,7 @@ export async function createOrderAction(
       };
     }
     verifiedEmail = user.email;
+    verifiedUserId = user.id;
   }
 
   const data: CheckoutSchemaType = {
@@ -173,6 +177,7 @@ export async function createOrderAction(
   const rawCartSubtotal = verifiedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
   let appliedCouponCode: string | undefined;
   let discountAmount = 0;
+  let freeShippingByCoupon = false;
 
   if (couponCode && couponCode.trim()) {
     const couponCheck = await validateCouponAction(couponCode, rawCartSubtotal);
@@ -184,6 +189,7 @@ export async function createOrderAction(
     }
     appliedCouponCode = couponCheck.coupon.code;
     discountAmount = couponCheck.discountAmount || 0;
+    freeShippingByCoupon = couponCheck.freeShipping === true;
   }
 
   // 3. Obtener configuración de WhatsApp
@@ -375,30 +381,71 @@ export async function createOrderAction(
         const orderCode = rpcResult.code;
         const publicToken = rpcResult.public_token;
         const subtotal = Number(rpcResult.subtotal);
-        const total = Math.max(0, subtotal - discountAmount);
 
-        if (appliedCouponCode && discountAmount > 0 && supabase) {
+        if (appliedCouponCode) {
+          const claimRes = await incrementCouponUsageInternal(
+            appliedCouponCode,
+            verifiedEmail,
+            orderCode
+          );
+          if (!claimRes.ok) {
+            discountAmount = 0;
+            freeShippingByCoupon = false;
+            appliedCouponCode = undefined;
+          }
+        }
+
+        const afterCoupon = Math.max(0, subtotal - discountAmount);
+        let walletAmountUsed = 0;
+        if (useWallet && verifiedUserId && afterCoupon > 0) {
+          const debitRes = await debitWalletForOrder({
+            userId: verifiedUserId,
+            email: verifiedEmail,
+            maxAllowedToDebit: afterCoupon,
+            orderCode,
+          });
+          walletAmountUsed = debitRes.debited;
+        }
+
+        const total = Math.max(0, afterCoupon - walletAmountUsed);
+
+        if (
+          supabase &&
+          (appliedCouponCode || walletAmountUsed > 0 || freeShippingByCoupon)
+        ) {
           try {
             const { error: discErr } = await supabase
               .from("orders")
               .update({
                 total,
-                coupon_code: appliedCouponCode,
+                coupon_code: appliedCouponCode || null,
                 discount_amount: discountAmount,
+                wallet_amount_used: walletAmountUsed,
+                free_shipping_coupon: freeShippingByCoupon,
               })
               .eq("code", orderCode);
 
             if (discErr) {
+              const notesParts: string[] = [];
+              if (appliedCouponCode) {
+                notesParts.push(
+                  freeShippingByCoupon
+                    ? `Cupón ${appliedCouponCode} (Envío gratis)`
+                    : `Cupón ${appliedCouponCode} (-${formatCOP(discountAmount)})`
+                );
+              }
+              if (walletAmountUsed > 0) {
+                notesParts.push(`Monedero usado (-${formatCOP(walletAmountUsed)})`);
+              }
               await supabase
                 .from("orders")
                 .update({
                   total,
-                  internal_notes: `Cupón aplicado: ${appliedCouponCode} (-${formatCOP(discountAmount)})`,
+                  internal_notes: notesParts.join(" | "),
                 })
                 .eq("code", orderCode);
             }
           } catch {}
-          await incrementCouponUsageInternal(appliedCouponCode);
         }
 
         const savedOrder: Order = {
@@ -419,6 +466,8 @@ export async function createOrderAction(
           total,
           coupon_code: appliedCouponCode,
           discount_amount: discountAmount,
+          wallet_amount_used: walletAmountUsed,
+          free_shipping_coupon: freeShippingByCoupon,
           status: "pendiente",
           created_at: new Date().toISOString(),
           order_items: verifiedItems.map((ci, idx) => ({
@@ -468,6 +517,8 @@ export async function createOrderAction(
           subtotal,
           couponCode: appliedCouponCode,
           discountAmount,
+          walletAmountUsed,
+          freeShippingByCoupon,
           total,
           siteUrl,
           publicToken,
@@ -478,7 +529,9 @@ export async function createOrderAction(
         try {
           revalidatePath("/admin/pedidos");
           revalidatePath("/admin/clientes");
+          revalidatePath("/admin/cupones");
           revalidatePath("/admin");
+          revalidatePath("/mi-cuenta");
           revalidatePath(`/pedido/${orderCode}`);
           revalidatePath("/");
         } catch {}
@@ -512,7 +565,7 @@ export async function createOrderAction(
     const shippingCost = 0;
     const total = Math.max(0, subtotal - discountAmount) + shippingCost;
     if (appliedCouponCode) {
-      await incrementCouponUsageInternal(appliedCouponCode);
+      await incrementCouponUsageInternal(appliedCouponCode, verifiedEmail, orderCode);
     }
 
     const orderItems: OrderItem[] = verifiedItems.map((item, idx) => ({
@@ -544,6 +597,7 @@ export async function createOrderAction(
       total,
       coupon_code: appliedCouponCode,
       discount_amount: discountAmount,
+      free_shipping_coupon: freeShippingByCoupon,
       status: "pendiente",
       created_at: new Date().toISOString(),
       order_items: orderItems,
@@ -583,6 +637,8 @@ export async function createOrderAction(
       subtotal,
       couponCode: appliedCouponCode,
       discountAmount,
+      walletAmountUsed: 0,
+      freeShippingByCoupon,
       total,
       siteUrl,
       publicToken,
@@ -635,6 +691,8 @@ function buildWhatsAppMessage({
   subtotal,
   couponCode,
   discountAmount = 0,
+  walletAmountUsed = 0,
+  freeShippingByCoupon = false,
   total,
   siteUrl,
   publicToken,
@@ -654,6 +712,8 @@ function buildWhatsAppMessage({
   subtotal: number;
   couponCode?: string;
   discountAmount?: number;
+  walletAmountUsed?: number;
+  freeShippingByCoupon?: boolean;
   total: number;
   siteUrl: string;
   publicToken: string;
@@ -669,12 +729,20 @@ function buildWhatsAppMessage({
   const shippingText =
     deliveryMethod === "recoger"
       ? "Gratis (Recoger en punto)"
-      : total >= FREE_SHIPPING_THRESHOLD
+      : freeShippingByCoupon
+      ? `GRATIS 🎉 (Cupón ${couponCode || "envío gratis"})`
+      : Math.max(0, subtotal - discountAmount) >= FREE_SHIPPING_THRESHOLD
       ? "GRATIS 🎉 (Compra ≥ $90.000)"
       : "Por confirmar";
   const discountLine =
-    discountAmount > 0 && couponCode
+    couponCode && discountAmount > 0
       ? `\n*Cupón (${couponCode}):* -${formatCOP(discountAmount)}`
+      : couponCode && freeShippingByCoupon
+      ? `\n*Cupón (${couponCode}):* Envío GRATIS`
+      : "";
+  const walletLine =
+    walletAmountUsed > 0
+      ? `\n*Monedero Virtual usado:* -${formatCOP(walletAmountUsed)}`
       : "";
 
   return `*Nuevo pedido alyshop*
@@ -692,7 +760,7 @@ function buildWhatsAppMessage({
 *Productos:*
 ${productLines}
 -----------------------------
-*Subtotal:* ${formatCOP(subtotal)}${discountLine}
+*Subtotal:* ${formatCOP(subtotal)}${discountLine}${walletLine}
 *Envío:* ${shippingText}
 *TOTAL:* ${formatCOP(total)}
 -----------------------------

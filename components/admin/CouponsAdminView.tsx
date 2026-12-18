@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   Tag,
   Zap,
@@ -11,11 +11,25 @@ import {
   CheckCircle2,
   AlertCircle,
   Save,
+  Sparkles,
+  Truck,
+  Percent,
+  Wallet,
+  Copy,
+  Check,
+  Mail,
+  ShieldCheck,
 } from "lucide-react";
-import { Coupon, FlashDealsConfig, Product } from "@/types";
+import {
+  Coupon,
+  CouponDiscountType,
+  FlashDealsConfig,
+  Product,
+} from "@/types";
 import {
   createCouponAction,
   deleteCouponAction,
+  generateSingleUseCouponsAction,
   saveFlashDealsConfigAction,
   toggleCouponAction,
 } from "@/app/actions/coupons";
@@ -33,12 +47,35 @@ export function CouponsAdminView({
   allProducts,
 }: CouponsAdminViewProps) {
   const [coupons, setCoupons] = useState<Coupon[]>(initialCoupons);
-  const [flashConfig, setFlashConfig] = useState<FlashDealsConfig>(initialFlashConfig);
+  const [flashConfig, setFlashConfig] =
+    useState<FlashDealsConfig>(initialFlashConfig);
 
-  // Form cupón nuevo
+  // =========================================================================
+  // GENERADOR DE CUPONES ÚNICOS (1 SOLO USO PARA ENVÍO MANUAL POR CORREO)
+  // =========================================================================
+  const [genType, setGenType] =
+    useState<CouponDiscountType>("free_shipping");
+  const [genValue, setGenValue] = useState("5");
+  const [genWalletAmount, setGenWalletAmount] = useState("10000");
+  const [genQty, setGenQty] = useState("1");
+  const [genIntendedEmail, setGenIntendedEmail] = useState("");
+  const [genMinOrder, setGenMinOrder] = useState("0");
+  const [genExpiresAt, setGenExpiresAt] = useState("");
+  const [genDescription, setGenDescription] = useState("");
+  const [generating, setGenerating] = useState(false);
+  const [justGenerated, setJustGenerated] = useState<Coupon[]>([]);
+  const [copiedId, setCopiedId] = useState<string | null>(null);
+
+  // Filtro lista de cupones
+  const [listFilter, setListFilter] = useState<
+    "todos" | "disponibles" | "redimidos" | "monedero" | "envio_gratis"
+  >("todos");
+
+  // Form cupón personalizado clásico
   const [code, setCode] = useState("");
   const [description, setDescription] = useState("");
-  const [discountType, setDiscountType] = useState<"percent" | "fixed">("percent");
+  const [discountType, setDiscountType] =
+    useState<CouponDiscountType>("percent");
   const [discountValue, setDiscountValue] = useState("10");
   const [minOrderAmount, setMinOrderAmount] = useState("0");
   const [maxDiscountAmount, setMaxDiscountAmount] = useState("");
@@ -47,9 +84,79 @@ export function CouponsAdminView({
   const [creating, setCreating] = useState(false);
 
   const [savingFlash, setSavingFlash] = useState(false);
-  const [feedback, setFeedback] = useState<{ type: "ok" | "error"; text: string } | null>(
-    null
-  );
+  const [feedback, setFeedback] = useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
+
+  const copyText = (text: string, id: string) => {
+    navigator.clipboard.writeText(text);
+    setCopiedId(id);
+    setTimeout(() => setCopiedId(null), 2500);
+  };
+
+  const buildEmailDraft = (c: Coupon) => {
+    const benefitText =
+      c.discount_type === "free_shipping"
+        ? "ENVÍO GRATIS en tu compra"
+        : c.discount_type === "wallet_credit"
+          ? `${formatCOP(c.discount_value)} de saldo en tu Monedero Virtual alyshop`
+          : c.discount_type === "percent"
+            ? `${c.discount_value}% de descuento en tu compra`
+            : `${formatCOP(c.discount_value)} de descuento en tu compra`;
+
+    const whereText =
+      c.discount_type === "wallet_credit"
+        ? "Ingresa a https://alyshopoficial.com/mi-cuenta con tu Gmail y redime este código en la sección 'Monedero Virtual'."
+        : "Al hacer tu pedido en https://alyshopoficial.com/checkout, ingresa este código en el campo 'Redimir cupón o código de descuento'.";
+
+    return (
+      `¡Hola! 💜 De parte de alyshop te obsequiamos un código exclusivo de un solo uso para ${benefitText}:\n\n` +
+      `Tu código: ${c.code}\n\n` +
+      `${whereText}\n` +
+      `Nota: Este código es válido para 1 único uso y se desactiva automáticamente apenas se redime.`
+    );
+  };
+
+  const handleGenerateSingleUse = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setGenerating(true);
+    setFeedback(null);
+
+    const effectiveValue =
+      genType === "free_shipping"
+        ? 0
+        : genType === "wallet_credit"
+          ? Number(genWalletAmount) || 0
+          : Number(genValue) || 0;
+
+    const res = await generateSingleUseCouponsAction({
+      discount_type: genType,
+      discount_value: effectiveValue,
+      quantity: Number(genQty) || 1,
+      intended_email: genIntendedEmail || undefined,
+      min_order_amount: Number(genMinOrder) || 0,
+      expires_at: genExpiresAt || undefined,
+      description: genDescription || undefined,
+    });
+
+    if (res.coupons && res.coupons.length > 0) {
+      setCoupons((prev) => [...res.coupons!, ...prev]);
+      setJustGenerated(res.coupons);
+      setGenIntendedEmail("");
+      setGenDescription("");
+      setFeedback({
+        type: "ok",
+        text: `¡Listo! Se generaron ${res.coupons.length} cupón(es) de un solo uso. Cópialo y envíalo por correo manualmente.`,
+      });
+    } else {
+      setFeedback({
+        type: "error",
+        text: res.error || "No se pudo generar el cupón único.",
+      });
+    }
+    setGenerating(false);
+  };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -60,7 +167,8 @@ export function CouponsAdminView({
       code,
       description,
       discount_type: discountType,
-      discount_value: Number(discountValue) || 0,
+      discount_value:
+        discountType === "free_shipping" ? 0 : Number(discountValue) || 0,
       min_order_amount: Number(minOrderAmount) || 0,
       max_discount_amount: maxDiscountAmount ? Number(maxDiscountAmount) : null,
       max_uses: maxUses ? Number(maxUses) : null,
@@ -74,9 +182,15 @@ export function CouponsAdminView({
       setMaxDiscountAmount("");
       setMaxUses("");
       setExpiresAt("");
-      setFeedback({ type: "ok", text: `Cupón ${res.coupon.code} creado correctamente.` });
+      setFeedback({
+        type: "ok",
+        text: `Cupón ${res.coupon.code} creado correctamente.`,
+      });
     } else {
-      setFeedback({ type: "error", text: res.error || "No se pudo crear el cupón." });
+      setFeedback({
+        type: "error",
+        text: res.error || "No se pudo crear el cupón.",
+      });
     }
     setCreating(false);
   };
@@ -97,6 +211,20 @@ export function CouponsAdminView({
       setCoupons((prev) => prev.filter((c) => c.id !== id));
     }
   };
+
+  const filteredCoupons = useMemo(() => {
+    return coupons.filter((c) => {
+      const isRedeemed =
+        Boolean(c.redeemed_at) ||
+        (Boolean(c.max_uses) && c.used_count >= (c.max_uses || 0));
+      if (listFilter === "disponibles") return c.is_active && !isRedeemed;
+      if (listFilter === "redimidos") return isRedeemed || !c.is_active;
+      if (listFilter === "monedero") return c.discount_type === "wallet_credit";
+      if (listFilter === "envio_gratis")
+        return c.discount_type === "free_shipping";
+      return true;
+    });
+  }, [coupons, listFilter]);
 
   const toggleFlashProduct = (productId: string) => {
     setFlashConfig((prev) => {
@@ -129,14 +257,22 @@ export function CouponsAdminView({
     setSavingFlash(false);
   };
 
+  const formatCouponBenefit = (c: Coupon) => {
+    if (c.discount_type === "free_shipping") return "Envío GRATIS";
+    if (c.discount_type === "wallet_credit")
+      return `Monedero +${formatCOP(c.discount_value)}`;
+    if (c.discount_type === "percent") return `${c.discount_value}% OFF`;
+    return `${formatCOP(c.discount_value)} OFF`;
+  };
+
   return (
     <div className="space-y-8">
       <div>
         <h1 className="text-2xl font-black text-[#2E2A3B] tracking-tight">
-          Cupones y Ofertas Relámpago
+          Generador de Cupones Únicos, Promos y Flash
         </h1>
         <p className="text-xs sm:text-sm text-[#7A7590]">
-          Administra códigos promocionales y el bloque con reloj regresivo en la página principal (envío gratis activo desde $90.000).
+          Genera códigos válidos por 1 único uso (Envío gratis, % descuento o Saldo en Monedero Virtual) para enviarlos por correo y auditar quién los redimió.
         </p>
       </div>
 
@@ -157,20 +293,342 @@ export function CouponsAdminView({
         </div>
       )}
 
-      {/* SECCIÓN 1: CUPONES */}
+      {/* SECCIÓN 0: GENERADOR DE CUPONES ÚNICOS */}
+      <div className="bg-gradient-to-br from-[#FAF5FB] via-white to-[#FFF7FB] rounded-3xl border border-[#E6DCEB] p-5 sm:p-6 shadow-xs space-y-5">
+        <div className="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-[#F0E8F2]">
+          <div className="flex items-center gap-2.5">
+            <div className="w-9 h-9 rounded-2xl bg-[#6D4BB8] text-white flex items-center justify-center">
+              <Sparkles className="w-4 h-4 text-[#F472A8]" />
+            </div>
+            <div>
+              <h2 className="text-base font-extrabold text-[#2E2A3B]">
+                Generador de Cupones de Un Solo Uso
+              </h2>
+              <p className="text-xs text-[#7A7590]">
+                Se invalidan automáticamente apenas el cliente los redime (queda registrado su Gmail y fecha).
+              </p>
+            </div>
+          </div>
+          <span className="inline-flex items-center gap-1 px-2.5 py-1 rounded-full bg-[#EEEAFB] text-[#6D4BB8] text-[11px] font-bold">
+            <ShieldCheck className="w-3.5 h-3.5" />
+            Uso único estricto
+          </span>
+        </div>
+
+        <form onSubmit={handleGenerateSingleUse} className="space-y-4">
+          {/* Selector de beneficio */}
+          <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5">
+            {(
+              [
+                {
+                  id: "free_shipping",
+                  label: "Envío Gratis",
+                  sub: "Sin costo de envío",
+                  icon: Truck,
+                },
+                {
+                  id: "percent",
+                  label: "5% Descuento",
+                  sub: "O % personalizado",
+                  icon: Percent,
+                },
+                {
+                  id: "wallet_credit",
+                  label: "Monedero Virtual",
+                  sub: "Saldo acreditable",
+                  icon: Wallet,
+                },
+                {
+                  id: "fixed",
+                  label: "Valor Fijo ($)",
+                  sub: "Descuento directo",
+                  icon: Tag,
+                },
+              ] as const
+            ).map((opt) => {
+              const Icon = opt.icon;
+              const active = genType === opt.id;
+              return (
+                <button
+                  key={opt.id}
+                  type="button"
+                  onClick={() => setGenType(opt.id)}
+                  className={`p-3 rounded-2xl border-2 text-left transition-all cursor-pointer flex items-start gap-2.5 ${
+                    active
+                      ? "border-[#6D4BB8] bg-[#EEEAFB]/70"
+                      : "border-[#F0E8F2] bg-white hover:border-[#D8C5EC]"
+                  }`}
+                >
+                  <div
+                    className={`w-8 h-8 rounded-xl flex items-center justify-center shrink-0 ${
+                      active
+                        ? "bg-[#6D4BB8] text-white"
+                        : "bg-[#FAF5FB] text-[#6D4BB8]"
+                    }`}
+                  >
+                    <Icon className="w-4 h-4" />
+                  </div>
+                  <div>
+                    <p className="text-xs font-extrabold text-[#2E2A3B]">
+                      {opt.label}
+                    </p>
+                    <p className="text-[11px] text-[#7A7590]">{opt.sub}</p>
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3 text-xs">
+            {genType === "percent" && (
+              <div className="space-y-1">
+                <label className="font-bold text-[#2E2A3B]">
+                  Porcentaje (%) *
+                </label>
+                <div className="flex gap-1.5">
+                  <input
+                    type="number"
+                    min={1}
+                    max={95}
+                    required
+                    value={genValue}
+                    onChange={(e) => setGenValue(e.target.value)}
+                    className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB] font-extrabold"
+                  />
+                  {["5", "10", "15"].map((p) => (
+                    <button
+                      key={p}
+                      type="button"
+                      onClick={() => setGenValue(p)}
+                      className={`px-2 rounded-xl font-bold border cursor-pointer ${
+                        genValue === p
+                          ? "bg-[#6D4BB8] text-white border-[#6D4BB8]"
+                          : "bg-white text-[#6D4BB8] border-[#E6DCEB]"
+                      }`}
+                    >
+                      {p}%
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            {genType === "fixed" && (
+              <div className="space-y-1">
+                <label className="font-bold text-[#2E2A3B]">
+                  Valor descuento ($ COP) *
+                </label>
+                <input
+                  type="number"
+                  min={500}
+                  required
+                  value={genValue}
+                  onChange={(e) => setGenValue(e.target.value)}
+                  placeholder="Ej: 15000"
+                  className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB] font-extrabold"
+                />
+              </div>
+            )}
+
+            {genType === "wallet_credit" && (
+              <div className="space-y-1 lg:col-span-2">
+                <label className="font-bold text-[#2E2A3B]">
+                  Saldo para Monedero Virtual ($ COP) *
+                </label>
+                <div className="flex flex-wrap gap-1.5">
+                  <input
+                    type="number"
+                    min={1000}
+                    required
+                    value={genWalletAmount}
+                    onChange={(e) => setGenWalletAmount(e.target.value)}
+                    className="flex-1 min-w-[110px] p-2.5 rounded-xl bg-white border border-[#E6DCEB] font-extrabold"
+                  />
+                  {["5000", "10000", "20000", "50000"].map((amt) => (
+                    <button
+                      key={amt}
+                      type="button"
+                      onClick={() => setGenWalletAmount(amt)}
+                      className={`px-2.5 py-2 rounded-xl font-bold border cursor-pointer ${
+                        genWalletAmount === amt
+                          ? "bg-[#6D4BB8] text-white border-[#6D4BB8]"
+                          : "bg-white text-[#6D4BB8] border-[#E6DCEB]"
+                      }`}
+                    >
+                      ${(Number(amt) / 1000).toFixed(0)}k
+                    </button>
+                  ))}
+                </div>
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="font-bold text-[#2E2A3B]">Cantidad (1-20)</label>
+              <input
+                type="number"
+                min={1}
+                max={20}
+                value={genQty}
+                onChange={(e) => setGenQty(e.target.value)}
+                className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB] font-bold"
+              />
+            </div>
+
+            <div className="space-y-1">
+              <label className="font-bold text-[#2E2A3B]">
+                Para enviar a (nota Gmail)
+              </label>
+              <input
+                type="email"
+                value={genIntendedEmail}
+                onChange={(e) => setGenIntendedEmail(e.target.value)}
+                placeholder="opcional@gmail.com"
+                className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB]"
+              />
+            </div>
+
+            {genType !== "wallet_credit" && (
+              <div className="space-y-1">
+                <label className="font-bold text-[#2E2A3B]">
+                  Compra mínima ($)
+                </label>
+                <input
+                  type="number"
+                  min={0}
+                  value={genMinOrder}
+                  onChange={(e) => setGenMinOrder(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB]"
+                />
+              </div>
+            )}
+
+            <div className="space-y-1">
+              <label className="font-bold text-[#2E2A3B]">
+                Vence (opcional)
+              </label>
+              <input
+                type="date"
+                value={genExpiresAt}
+                onChange={(e) => setGenExpiresAt(e.target.value)}
+                className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB]"
+              />
+            </div>
+
+            <div className="space-y-1 sm:col-span-2">
+              <label className="font-bold text-[#2E2A3B]">
+                Nota interna / descripción (opcional)
+              </label>
+              <input
+                type="text"
+                value={genDescription}
+                onChange={(e) => setGenDescription(e.target.value)}
+                placeholder="Ej: Premio beta tester / compensación envío"
+                className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB]"
+              />
+            </div>
+          </div>
+
+          <button
+            type="submit"
+            disabled={generating}
+            className="px-6 py-3 rounded-2xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
+          >
+            {generating ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Sparkles className="w-4 h-4 text-[#F472A8]" />
+            )}
+            <span>Generar código único listo para enviar</span>
+          </button>
+        </form>
+
+        {/* Códigos recién generados */}
+        {justGenerated.length > 0 && (
+          <div className="p-4 rounded-2xl bg-emerald-50/70 border border-emerald-200 space-y-3">
+            <div className="flex items-center justify-between">
+              <span className="text-xs font-extrabold text-emerald-900">
+                Códigos generados listos para copiar y enviar por correo:
+              </span>
+              <button
+                type="button"
+                onClick={() => setJustGenerated([])}
+                className="text-[11px] font-bold text-emerald-700 hover:underline cursor-pointer"
+              >
+                Ocultar
+              </button>
+            </div>
+            <div className="space-y-2">
+              {justGenerated.map((c) => (
+                <div
+                  key={c.id}
+                  className="p-3 rounded-xl bg-white border border-emerald-200 flex flex-wrap items-center justify-between gap-2 text-xs"
+                >
+                  <div className="flex items-center gap-2">
+                    <span className="px-3 py-1 rounded-lg bg-[#31104C] text-white font-black tracking-wider">
+                      {c.code}
+                    </span>
+                    <span className="font-bold text-[#6D4BB8]">
+                      {formatCouponBenefit(c)}
+                    </span>
+                    {c.intended_email && (
+                      <span className="text-[#7A7590]">
+                        • Para: {c.intended_email}
+                      </span>
+                    )}
+                  </div>
+                  <div className="flex items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => copyText(c.code, `code-${c.id}`)}
+                      className="px-3 py-1.5 rounded-xl bg-[#EEEAFB] text-[#6D4BB8] font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === `code-${c.id}` ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Copy className="w-3.5 h-3.5" />
+                      )}
+                      <span>Copiar código</span>
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() =>
+                        copyText(buildEmailDraft(c), `mail-${c.id}`)
+                      }
+                      className="px-3 py-1.5 rounded-xl bg-emerald-600 text-white font-bold inline-flex items-center gap-1 cursor-pointer"
+                    >
+                      {copiedId === `mail-${c.id}` ? (
+                        <Check className="w-3.5 h-3.5" />
+                      ) : (
+                        <Mail className="w-3.5 h-3.5" />
+                      )}
+                      <span>Copiar texto para Gmail</span>
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+
+      {/* SECCIÓN 1: LISTADO CON AUDITORÍA + CREAR MANUAL */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6 items-start">
         <form
           onSubmit={handleCreateCoupon}
-          className="lg:col-span-5 bg-white rounded-3xl border border-[#F0E8F2] p-5 sm:p-6 space-y-4 shadow-xs"
+          className="lg:col-span-4 bg-white rounded-3xl border border-[#F0E8F2] p-5 sm:p-6 space-y-4 shadow-xs"
         >
           <div className="flex items-center gap-2 pb-2 border-b border-[#F5EDF7]">
             <Tag className="w-4 h-4 text-[#6D4BB8]" />
-            <h2 className="text-base font-extrabold text-[#2E2A3B]">Crear nuevo cupón</h2>
+            <h2 className="text-base font-extrabold text-[#2E2A3B]">
+              Crear cupón manual (campañas)
+            </h2>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
             <div className="col-span-2 space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Código *</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Código *
+              </label>
               <input
                 type="text"
                 required
@@ -182,33 +640,42 @@ export function CouponsAdminView({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Tipo *</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Tipo *
+              </label>
               <select
                 value={discountType}
-                onChange={(e) => setDiscountType(e.target.value as "percent" | "fixed")}
+                onChange={(e) =>
+                  setDiscountType(e.target.value as CouponDiscountType)
+                }
                 className="w-full text-xs sm:text-sm p-2.5 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2]"
               >
                 <option value="percent">Porcentaje (%)</option>
                 <option value="fixed">Valor fijo ($ COP)</option>
+                <option value="free_shipping">Envío gratis</option>
+                <option value="wallet_credit">Monedero virtual ($)</option>
               </select>
             </div>
 
             <div className="space-y-1">
               <label className="text-xs font-semibold text-[#2E2A3B]">
-                Valor ({discountType === "percent" ? "%" : "$"}) *
+                Valor ({discountType === "percent" ? "%" : "$"})
               </label>
               <input
                 type="number"
-                min={1}
-                required
-                value={discountValue}
+                min={discountType === "free_shipping" ? 0 : 1}
+                disabled={discountType === "free_shipping"}
+                required={discountType !== "free_shipping"}
+                value={discountType === "free_shipping" ? "0" : discountValue}
                 onChange={(e) => setDiscountValue(e.target.value)}
-                className="w-full text-xs sm:text-sm p-2.5 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2]"
+                className="w-full text-xs sm:text-sm p-2.5 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] disabled:opacity-50"
               />
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Compra mínima ($)</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Compra mínima ($)
+              </label>
               <input
                 type="number"
                 min={0}
@@ -219,7 +686,9 @@ export function CouponsAdminView({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Tope dto. (opcional)</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Tope dto. (opc.)
+              </label>
               <input
                 type="number"
                 min={0}
@@ -231,11 +700,14 @@ export function CouponsAdminView({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Usos máx.</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Usos máx.
+              </label>
               <input
                 type="number"
                 min={1}
-                value={maxUses}
+                value={discountType === "wallet_credit" ? "1" : maxUses}
+                disabled={discountType === "wallet_credit"}
                 onChange={(e) => setMaxUses(e.target.value)}
                 placeholder="Ilimitado"
                 className="w-full text-xs sm:text-sm p-2.5 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2]"
@@ -243,7 +715,9 @@ export function CouponsAdminView({
             </div>
 
             <div className="space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Expira</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Expira
+              </label>
               <input
                 type="date"
                 value={expiresAt}
@@ -253,12 +727,14 @@ export function CouponsAdminView({
             </div>
 
             <div className="col-span-2 space-y-1">
-              <label className="text-xs font-semibold text-[#2E2A3B]">Descripción</label>
+              <label className="text-xs font-semibold text-[#2E2A3B]">
+                Descripción
+              </label>
               <input
                 type="text"
                 value={description}
                 onChange={(e) => setDescription(e.target.value)}
-                placeholder="Ej: 10% de descuento por primera compra"
+                placeholder="Ej: 10% descuento campaña"
                 className="w-full text-xs sm:text-sm p-2.5 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2]"
               />
             </div>
@@ -267,79 +743,169 @@ export function CouponsAdminView({
           <button
             type="submit"
             disabled={creating}
-            className="w-full py-3 rounded-2xl bg-[#6D4BB8] hover:bg-[#5B3CA1] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
+            className="w-full py-3 rounded-2xl bg-[#31104C] hover:bg-[#46186C] text-white text-xs sm:text-sm font-bold flex items-center justify-center gap-2 cursor-pointer"
           >
-            {creating ? <Loader2 className="w-4 h-4 animate-spin" /> : <Plus className="w-4 h-4" />}
+            {creating ? (
+              <Loader2 className="w-4 h-4 animate-spin" />
+            ) : (
+              <Plus className="w-4 h-4" />
+            )}
             <span>Crear cupón</span>
           </button>
         </form>
 
-        <div className="lg:col-span-7 bg-white rounded-3xl border border-[#F0E8F2] p-5 sm:p-6 space-y-4 shadow-xs">
-          <h2 className="text-base font-extrabold text-[#2E2A3B] pb-2 border-b border-[#F5EDF7]">
-            Cupones configurados ({coupons.length})
-          </h2>
+        <div className="lg:col-span-8 bg-white rounded-3xl border border-[#F0E8F2] p-5 sm:p-6 space-y-4 shadow-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 pb-2 border-b border-[#F5EDF7]">
+            <h2 className="text-base font-extrabold text-[#2E2A3B]">
+              Historial y Control de Cupones ({filteredCoupons.length})
+            </h2>
+            <div className="flex flex-wrap gap-1.5 text-[11px]">
+              {(
+                [
+                  { id: "todos", label: "Todos" },
+                  { id: "disponibles", label: "Disponibles" },
+                  { id: "redimidos", label: "Redimidos" },
+                  { id: "monedero", label: "Monedero" },
+                  { id: "envio_gratis", label: "Envío gratis" },
+                ] as const
+              ).map((f) => (
+                <button
+                  key={f.id}
+                  type="button"
+                  onClick={() => setListFilter(f.id)}
+                  className={`px-2.5 py-1 rounded-xl font-bold border cursor-pointer ${
+                    listFilter === f.id
+                      ? "bg-[#6D4BB8] text-white border-[#6D4BB8]"
+                      : "bg-[#FAF5FB] text-[#7A7590] border-[#F0E8F2]"
+                  }`}
+                >
+                  {f.label}
+                </button>
+              ))}
+            </div>
+          </div>
 
-          {coupons.length === 0 ? (
+          {filteredCoupons.length === 0 ? (
             <p className="text-xs sm:text-sm text-[#7A7590]">
-              Aún no hay cupones creados. Crea el primero desde el formulario.
+              No hay cupones en esta vista.
             </p>
           ) : (
             <div className="space-y-2.5">
-              {coupons.map((c) => (
-                <div
-                  key={c.id}
-                  className="p-3.5 rounded-2xl bg-[#FAF5FB] border border-[#F0E8F2] flex flex-wrap items-center justify-between gap-3"
-                >
-                  <div className="space-y-0.5">
-                    <div className="flex items-center gap-2">
-                      <span className="px-2.5 py-0.5 rounded-lg bg-[#31104C] text-white text-xs font-extrabold tracking-wider">
-                        {c.code}
-                      </span>
-                      <span className="text-xs font-bold text-[#6D4BB8]">
-                        {c.discount_type === "percent"
-                          ? `${c.discount_value}% OFF`
-                          : `${formatCOP(c.discount_value)} OFF`}
-                      </span>
-                      <span
-                        className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
-                          c.is_active
-                            ? "bg-emerald-100 text-emerald-700"
-                            : "bg-stone-200 text-stone-600"
-                        }`}
-                      >
-                        {c.is_active ? "Activo" : "Inactivo"}
-                      </span>
-                    </div>
-                    <p className="text-[11px] text-[#7A7590]">
-                      Usos: {c.used_count}
-                      {c.max_uses ? ` / ${c.max_uses}` : ""} · Mín:{" "}
-                      {c.min_order_amount > 0 ? formatCOP(c.min_order_amount) : "Sin mínimo"}
-                      {c.expires_at
-                        ? ` · Vence ${new Date(c.expires_at).toLocaleDateString("es-CO")}`
-                        : ""}
-                    </p>
-                  </div>
+              {filteredCoupons.map((c) => {
+                const isRedeemed =
+                  Boolean(c.redeemed_at) ||
+                  (Boolean(c.max_uses) && c.used_count >= (c.max_uses || 0));
+                return (
+                  <div
+                    key={c.id}
+                    className={`p-3.5 rounded-2xl border flex flex-wrap items-center justify-between gap-3 ${
+                      isRedeemed
+                        ? "bg-stone-50 border-stone-200"
+                        : "bg-[#FAF5FB] border-[#F0E8F2]"
+                    }`}
+                  >
+                    <div className="space-y-1 min-w-0 flex-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="px-2.5 py-0.5 rounded-lg bg-[#31104C] text-white text-xs font-extrabold tracking-wider">
+                          {c.code}
+                        </span>
+                        <span className="text-xs font-extrabold text-[#6D4BB8]">
+                          {formatCouponBenefit(c)}
+                        </span>
+                        {c.is_single_use && (
+                          <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800">
+                            1 uso único
+                          </span>
+                        )}
+                        <span
+                          className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${
+                            isRedeemed
+                              ? "bg-purple-100 text-[#6D4BB8]"
+                              : c.is_active
+                                ? "bg-emerald-100 text-emerald-700"
+                                : "bg-stone-200 text-stone-600"
+                          }`}
+                        >
+                          {isRedeemed
+                            ? "Redimido"
+                            : c.is_active
+                              ? "Disponible"
+                              : "Inactivo"}
+                        </span>
+                      </div>
 
-                  <div className="flex items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => handleToggle(c)}
-                      className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-[#6D4BB8] hover:bg-[#FCE4EF] cursor-pointer"
-                      title={c.is_active ? "Desactivar" : "Activar"}
-                    >
-                      <Power className="w-4 h-4" />
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => handleDelete(c.id)}
-                      className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-red-500 hover:bg-red-50 cursor-pointer"
-                      title="Eliminar cupón"
-                    >
-                      <Trash2 className="w-4 h-4" />
-                    </button>
+                      <p className="text-[11px] text-[#7A7590]">
+                        Usos: {c.used_count}
+                        {c.max_uses ? ` / ${c.max_uses}` : ""}
+                        {c.min_order_amount > 0
+                          ? ` · Mín: ${formatCOP(c.min_order_amount)}`
+                          : ""}
+                        {c.expires_at
+                          ? ` · Vence ${new Date(c.expires_at).toLocaleDateString("es-CO")}`
+                          : ""}
+                        {c.intended_email
+                          ? ` · Asignado a: ${c.intended_email}`
+                          : ""}
+                      </p>
+
+                      {(c.redeemed_by_email || c.redeemed_at) && (
+                        <p className="text-[11px] font-bold text-[#065F46] bg-emerald-50 border border-emerald-200 rounded-xl px-2.5 py-1 inline-flex flex-wrap items-center gap-1.5">
+                          <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                          <span>
+                            Redimido por{" "}
+                            <strong>{c.redeemed_by_email || "cliente"}</strong>
+                            {c.redeemed_at
+                              ? ` el ${new Date(c.redeemed_at).toLocaleString("es-CO")}`
+                              : ""}
+                            {c.redeemed_order_code
+                              ? ` (${
+                                  c.redeemed_order_code === "MONEDERO"
+                                    ? "Monedero Virtual"
+                                    : `Pedido ${c.redeemed_order_code}`
+                                })`
+                              : ""}
+                          </span>
+                        </p>
+                      )}
+                    </div>
+
+                    <div className="flex items-center gap-1.5 shrink-0">
+                      {!isRedeemed && c.is_active && (
+                        <button
+                          type="button"
+                          onClick={() => copyText(c.code, `row-${c.id}`)}
+                          className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-[#6D4BB8] hover:bg-[#EEEAFB] cursor-pointer"
+                          title="Copiar código"
+                        >
+                          {copiedId === `row-${c.id}` ? (
+                            <Check className="w-4 h-4 text-emerald-600" />
+                          ) : (
+                            <Copy className="w-4 h-4" />
+                          )}
+                        </button>
+                      )}
+                      {!isRedeemed && (
+                        <button
+                          type="button"
+                          onClick={() => handleToggle(c)}
+                          className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-[#6D4BB8] hover:bg-[#FCE4EF] cursor-pointer"
+                          title={c.is_active ? "Desactivar" : "Activar"}
+                        >
+                          <Power className="w-4 h-4" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => handleDelete(c.id)}
+                        className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-red-500 hover:bg-red-50 cursor-pointer"
+                        title="Eliminar cupón"
+                      >
+                        <Trash2 className="w-4 h-4" />
+                      </button>
+                    </div>
                   </div>
-                </div>
-              ))}
+                );
+              })}
             </div>
           )}
         </div>
@@ -363,7 +929,10 @@ export function CouponsAdminView({
               type="checkbox"
               checked={flashConfig.enabled}
               onChange={(e) =>
-                setFlashConfig((prev) => ({ ...prev, enabled: e.target.checked }))
+                setFlashConfig((prev) => ({
+                  ...prev,
+                  enabled: e.target.checked,
+                }))
               }
               className="w-4 h-4 accent-[#6D4BB8]"
             />
@@ -373,7 +942,9 @@ export function CouponsAdminView({
 
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-[#2E2A3B]">Título</label>
+            <label className="text-xs font-semibold text-[#2E2A3B]">
+              Título
+            </label>
             <input
               type="text"
               value={flashConfig.title}
@@ -384,12 +955,17 @@ export function CouponsAdminView({
             />
           </div>
           <div className="space-y-1">
-            <label className="text-xs font-semibold text-[#2E2A3B]">Subtítulo</label>
+            <label className="text-xs font-semibold text-[#2E2A3B]">
+              Subtítulo
+            </label>
             <input
               type="text"
               value={flashConfig.subtitle}
               onChange={(e) =>
-                setFlashConfig((prev) => ({ ...prev, subtitle: e.target.value }))
+                setFlashConfig((prev) => ({
+                  ...prev,
+                  subtitle: e.target.value,
+                }))
               }
               className="w-full text-xs sm:text-sm p-2.5 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2]"
             />

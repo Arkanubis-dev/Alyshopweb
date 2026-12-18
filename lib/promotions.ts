@@ -38,6 +38,13 @@ export function calculateCouponDiscount(
   const safeSubtotal = Math.max(0, Number(subtotal) || 0);
   if (safeSubtotal <= 0) return 0;
 
+  if (
+    coupon.discount_type === "free_shipping" ||
+    coupon.discount_type === "wallet_credit"
+  ) {
+    return 0;
+  }
+
   let discount =
     coupon.discount_type === "percent"
       ? Math.round((safeSubtotal * coupon.discount_value) / 100)

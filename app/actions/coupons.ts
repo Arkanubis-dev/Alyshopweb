@@ -1,11 +1,13 @@
 "use server";
 
+import crypto from "crypto";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
-import { Coupon, FlashDealsConfig } from "@/types";
+import { Coupon, CouponDiscountType, FlashDealsConfig } from "@/types";
 import { calculateCouponDiscount } from "@/lib/promotions";
 import { checkIsAdmin, requireAdmin } from "./auth";
+import { recordAdminAuditLog } from "@/lib/audit-log";
 
 const DEFAULT_FLASH_DEALS: FlashDealsConfig = {
   enabled: true,
@@ -24,19 +26,38 @@ if (process.env.NODE_ENV !== "production") {
 }
 
 function mapDbCoupon(row: Record<string, unknown>): Coupon {
+  const rawType = String(row.discount_type || "percent");
+  const discountType: CouponDiscountType =
+    rawType === "fixed" ||
+    rawType === "free_shipping" ||
+    rawType === "wallet_credit"
+      ? rawType
+      : "percent";
+
   return {
     id: String(row.id),
     code: String(row.code || "").toUpperCase(),
     description: String(row.description || ""),
-    discount_type: row.discount_type === "fixed" ? "fixed" : "percent",
+    discount_type: discountType,
     discount_value: Number(row.discount_value) || 0,
     min_order_amount: Number(row.min_order_amount) || 0,
     max_discount_amount:
-      row.max_discount_amount != null ? Number(row.max_discount_amount) : undefined,
+      row.max_discount_amount != null
+        ? Number(row.max_discount_amount)
+        : undefined,
     max_uses: row.max_uses != null ? Number(row.max_uses) : undefined,
     used_count: Number(row.used_count) || 0,
     expires_at: row.expires_at ? String(row.expires_at) : undefined,
     is_active: row.is_active !== false,
+    is_single_use: Boolean(row.is_single_use) || Number(row.max_uses) === 1,
+    intended_email: row.intended_email ? String(row.intended_email) : undefined,
+    redeemed_by_email: row.redeemed_by_email
+      ? String(row.redeemed_by_email)
+      : undefined,
+    redeemed_at: row.redeemed_at ? String(row.redeemed_at) : undefined,
+    redeemed_order_code: row.redeemed_order_code
+      ? String(row.redeemed_order_code)
+      : undefined,
     created_at: String(row.created_at || new Date().toISOString()),
   };
 }
@@ -48,9 +69,12 @@ export async function validateCouponAction(
   valid: boolean;
   coupon?: Coupon;
   discountAmount?: number;
+  freeShipping?: boolean;
+  isWalletCoupon?: boolean;
+  walletAmount?: number;
   error?: string;
 }> {
-  const code = rawCode.trim().toUpperCase();
+  const code = rawCode.trim().toUpperCase().replace(/\s+/g, "");
   if (!code) {
     return { valid: false, error: "Ingresa un código de cupón." };
   }
@@ -83,7 +107,12 @@ export async function validateCouponAction(
   }
 
   if (!found.is_active) {
-    return { valid: false, error: "Este cupón está desactivado." };
+    return {
+      valid: false,
+      error: found.redeemed_at
+        ? "Este cupón de un solo uso ya fue redimido y dejó de ser válido."
+        : "Este cupón está desactivado.",
+    };
   }
 
   if (found.expires_at && new Date(found.expires_at).getTime() < Date.now()) {
@@ -91,7 +120,20 @@ export async function validateCouponAction(
   }
 
   if (found.max_uses && found.max_uses > 0 && found.used_count >= found.max_uses) {
-    return { valid: false, error: "Este cupón ya alcanzó el límite de usos." };
+    return {
+      valid: false,
+      error: "Este cupón ya fue redimido y alcanzó su límite de usos.",
+    };
+  }
+
+  if (found.discount_type === "wallet_credit") {
+    return {
+      valid: false,
+      isWalletCoupon: true,
+      walletAmount: found.discount_value,
+      coupon: found,
+      error: `Este código acredita $${found.discount_value.toLocaleString("es-CO")} a tu Monedero Virtual.`,
+    };
   }
 
   if (found.min_order_amount > 0 && subtotal < found.min_order_amount) {
@@ -101,12 +143,21 @@ export async function validateCouponAction(
     };
   }
 
+  if (found.discount_type === "free_shipping") {
+    return {
+      valid: true,
+      coupon: found,
+      discountAmount: 0,
+      freeShipping: true,
+    };
+  }
+
   const discountAmount = calculateCouponDiscount(found, subtotal);
   if (discountAmount <= 0) {
     return { valid: false, error: "El cupón no genera descuento en este pedido." };
   }
 
-  return { valid: true, coupon: found, discountAmount };
+  return { valid: true, coupon: found, discountAmount, freeShipping: false };
 }
 
 export async function getAllCouponsAction(): Promise<Coupon[]> {
@@ -132,12 +183,14 @@ export async function getAllCouponsAction(): Promise<Coupon[]> {
 export interface CreateCouponInput {
   code: string;
   description?: string;
-  discount_type: "percent" | "fixed";
+  discount_type: CouponDiscountType;
   discount_value: number;
   min_order_amount?: number;
   max_discount_amount?: number | null;
   max_uses?: number | null;
   expires_at?: string | null;
+  is_single_use?: boolean;
+  intended_email?: string | null;
 }
 
 export async function createCouponAction(
@@ -150,13 +203,21 @@ export async function createCouponAction(
   if (code.length < 3) {
     return { success: false, error: "El código debe tener al menos 3 caracteres." };
   }
-  const value = Number(input.discount_value) || 0;
-  if (value <= 0) {
-    return { success: false, error: "El descuento debe ser mayor a 0." };
+  const value =
+    input.discount_type === "free_shipping"
+      ? 0
+      : Number(input.discount_value) || 0;
+  if (input.discount_type !== "free_shipping" && value <= 0) {
+    return { success: false, error: "El valor debe ser mayor a 0." };
   }
   if (input.discount_type === "percent" && value > 95) {
     return { success: false, error: "El porcentaje máximo permitido es 95%." };
   }
+
+  const singleUse =
+    Boolean(input.is_single_use) ||
+    input.discount_type === "wallet_credit" ||
+    Number(input.max_uses) === 1;
 
   const payload = {
     code,
@@ -165,13 +226,20 @@ export async function createCouponAction(
     discount_value: value,
     min_order_amount: Math.max(0, Number(input.min_order_amount) || 0),
     max_discount_amount:
-      input.max_discount_amount && Number(input.max_discount_amount) > 0
+      input.discount_type === "percent" &&
+      input.max_discount_amount &&
+      Number(input.max_discount_amount) > 0
         ? Number(input.max_discount_amount)
         : null,
-    max_uses:
-      input.max_uses && Number(input.max_uses) > 0 ? Number(input.max_uses) : null,
+    max_uses: singleUse
+      ? 1
+      : input.max_uses && Number(input.max_uses) > 0
+        ? Number(input.max_uses)
+        : null,
     expires_at: input.expires_at ? new Date(input.expires_at).toISOString() : null,
     is_active: true,
+    is_single_use: singleUse,
+    intended_email: input.intended_email?.trim().toLowerCase() || null,
   };
 
   try {
@@ -187,11 +255,15 @@ export async function createCouponAction(
         if (error.message?.includes("duplicate") || error.code === "23505") {
           return { success: false, error: `Ya existe un cupón con el código ${code}.` };
         }
+        const needsSql =
+          error.message?.includes("coupons_discount_type_check") ||
+          error.message?.includes("is_single_use") ||
+          error.message?.includes("intended_email");
         return {
           success: false,
-          error:
-            "Aún falta ejecutar la migración SQL de cupones en Supabase: " +
-            error.message,
+          error: needsSql
+            ? "Falta ejecutar supabase/migration_coupons_wallet.sql en Supabase para usar este tipo de cupón."
+            : "Error creando cupón: " + error.message,
         };
       }
 
@@ -204,7 +276,7 @@ export async function createCouponAction(
   }
 
   const localCoupon: Coupon = {
-    id: `cpn-${Date.now()}`,
+    id: `cpn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
     code,
     description: payload.description,
     discount_type: payload.discount_type,
@@ -215,10 +287,90 @@ export async function createCouponAction(
     used_count: 0,
     expires_at: payload.expires_at ?? undefined,
     is_active: true,
+    is_single_use: singleUse,
+    intended_email: payload.intended_email ?? undefined,
     created_at: new Date().toISOString(),
   };
   fallbackCouponsStore.unshift(localCoupon);
   return { success: true, coupon: localCoupon };
+}
+
+export interface GenerateSingleUseCouponsInput {
+  discount_type: CouponDiscountType;
+  discount_value: number;
+  quantity: number;
+  prefix?: string;
+  description?: string;
+  intended_email?: string;
+  min_order_amount?: number;
+  expires_at?: string;
+}
+
+export async function generateSingleUseCouponsAction(
+  input: GenerateSingleUseCouponsInput
+): Promise<{ success: boolean; coupons?: Coupon[]; error?: string }> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+
+  const qty = Math.min(20, Math.max(1, Math.floor(Number(input.quantity) || 1)));
+  const defaultPrefix =
+    input.discount_type === "free_shipping"
+      ? "ALY-ENV"
+      : input.discount_type === "wallet_credit"
+        ? "ALY-WAL"
+        : input.discount_type === "percent"
+          ? `ALY-${Math.round(Number(input.discount_value) || 5)}P`
+          : "ALY-GIFT";
+
+  const cleanPrefix = (input.prefix?.trim() || defaultPrefix)
+    .toUpperCase()
+    .replace(/[^A-Z0-9-]/g, "");
+
+  const created: Coupon[] = [];
+
+  for (let i = 0; i < qty; i++) {
+    const token = crypto.randomBytes(3).toString("hex").toUpperCase();
+    const code = `${cleanPrefix}-${token}`;
+    const defaultDesc =
+      input.discount_type === "free_shipping"
+        ? "Cupón único de envío gratis"
+        : input.discount_type === "wallet_credit"
+          ? `Bono monedero virtual $${(Number(input.discount_value) || 0).toLocaleString("es-CO")}`
+          : input.discount_type === "percent"
+            ? `Cupón único ${input.discount_value}% descuento`
+            : `Cupón único $${(Number(input.discount_value) || 0).toLocaleString("es-CO")} descuento`;
+
+    const res = await createCouponAction({
+      code,
+      description: input.description?.trim() || defaultDesc,
+      discount_type: input.discount_type,
+      discount_value: input.discount_value,
+      min_order_amount: input.min_order_amount || 0,
+      max_uses: 1,
+      is_single_use: true,
+      intended_email: qty === 1 ? input.intended_email : undefined,
+      expires_at: input.expires_at || null,
+    });
+
+    if (!res.success) {
+      return {
+        success: created.length > 0,
+        coupons: created,
+        error: res.error,
+      };
+    }
+    if (res.coupon) created.push(res.coupon);
+  }
+
+  await recordAdminAuditLog({
+    action: `Generación de ${created.length} cupón(es) único(s)`,
+    entity_type: "sistema",
+    details: `Tipo: ${input.discount_type} • Código(s): ${created.map((c) => c.code).join(", ")}${input.intended_email ? ` • Para: ${input.intended_email}` : ""}`,
+  });
+
+  revalidatePath("/admin/cupones");
+  return { success: true, coupons: created };
 }
 
 export async function toggleCouponAction(

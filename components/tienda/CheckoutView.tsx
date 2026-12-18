@@ -20,10 +20,12 @@ import {
   CreditCard,
   CheckCircle2,
   LogOut,
+  Wallet,
 } from "lucide-react";
 import { WhatsAppIcon } from "./WhatsAppIcon";
 import { checkoutSchema, CheckoutSchemaType } from "@/lib/validations/checkout";
 import { createOrderAction } from "@/app/actions/order";
+import { getMyWalletAction } from "@/app/actions/wallet";
 import {
   CustomerAccountState,
   getCurrentCustomerProfileAction,
@@ -43,6 +45,8 @@ export function CheckoutView() {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [authLoading, setAuthLoading] = useState(true);
   const [accountState, setAccountState] = useState<CustomerAccountState | null>(null);
+  const [walletBalance, setWalletBalance] = useState<number>(0);
+  const [useWallet, setUseWallet] = useState<boolean>(false);
 
   const items = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clearCart);
@@ -55,7 +59,11 @@ export function CheckoutView() {
   const subtotal = hasHydrated ? getSubtotal() : 0;
   const discountAmount = hasHydrated ? getDiscountAmount() : 0;
   const finalSubtotal = hasHydrated ? getFinalSubtotal() : 0;
-  const hasFreeShipping = finalSubtotal >= FREE_SHIPPING_THRESHOLD;
+  const walletApplied = useWallet ? Math.min(walletBalance, finalSubtotal) : 0;
+  const payableTotal = Math.max(0, finalSubtotal - walletApplied);
+  const hasFreeShippingByCoupon = appliedCoupon?.discount_type === "free_shipping";
+  const hasFreeShipping =
+    finalSubtotal >= FREE_SHIPPING_THRESHOLD || hasFreeShippingByCoupon;
   const cartItems = hasHydrated ? items : [];
 
   const {
@@ -83,9 +91,15 @@ export function CheckoutView() {
   useEffect(() => {
     let active = true;
     (async () => {
-      const state = await getCurrentCustomerProfileAction();
+      const [state, walletRes] = await Promise.all([
+        getCurrentCustomerProfileAction(),
+        getMyWalletAction(),
+      ]);
       if (!active) return;
       setAccountState(state);
+      if (walletRes.authenticated) {
+        setWalletBalance(walletRes.wallet.balance);
+      }
       if (state.authenticated && state.profile) {
         const p = state.profile;
         if (p.full_name) setValue("customer_name", p.full_name);
@@ -148,7 +162,8 @@ export function CheckoutView() {
       const result = await createOrderAction(
         data,
         cartPayload,
-        appliedCoupon?.code
+        appliedCoupon?.code,
+        useWallet
       );
 
       if (!result.success) {
@@ -606,8 +621,38 @@ export function CheckoutView() {
               </div>
 
               {/* Free shipping & coupon */}
-              <FreeShippingBar amount={finalSubtotal} />
-              <CouponBox />
+              <FreeShippingBar
+                amount={finalSubtotal}
+                freeByCoupon={hasFreeShippingByCoupon}
+              />
+              <CouponBox
+                onWalletCredited={(newBalance) => {
+                  setWalletBalance(newBalance);
+                  setUseWallet(true);
+                }}
+              />
+
+              {walletBalance > 0 && (
+                <label className="p-3 rounded-2xl bg-[#FAF5FB] border border-[#E0D4F0] flex items-center justify-between gap-3 cursor-pointer">
+                  <div className="flex items-center gap-2.5 min-w-0">
+                    <Wallet className="w-4 h-4 text-[#6D4BB8] shrink-0" />
+                    <div className="min-w-0">
+                      <span className="text-xs font-extrabold text-[#2E2A3B] block">
+                        Usar Monedero Virtual
+                      </span>
+                      <span className="text-[11px] text-[#6D4BB8] font-bold">
+                        Saldo disponible: {formatCOP(walletBalance)}
+                      </span>
+                    </div>
+                  </div>
+                  <input
+                    type="checkbox"
+                    checked={useWallet}
+                    onChange={(e) => setUseWallet(e.target.checked)}
+                    className="w-4 h-4 accent-[#6D4BB8] shrink-0"
+                  />
+                </label>
+              )}
 
               {/* Totals */}
               <div className="space-y-2 pt-3 border-t border-[#F0E8F2] text-xs sm:text-sm">
@@ -621,11 +666,19 @@ export function CheckoutView() {
                     <span>-{formatCOP(discountAmount)}</span>
                   </div>
                 )}
+                {walletApplied > 0 && (
+                  <div className="flex items-center justify-between text-[#6D4BB8] font-semibold">
+                    <span>Monedero virtual:</span>
+                    <span>-{formatCOP(walletApplied)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-[#7A7590]">
                   <span>Envío:</span>
                   <span className="font-semibold text-[#28795A]">
                     {selectedDelivery === "recoger"
                       ? "Gratis (Recoger)"
+                      : hasFreeShippingByCoupon
+                      ? "GRATIS por cupón 🎉"
                       : hasFreeShipping
                       ? "GRATIS (Compra ≥ $90.000) 🎉"
                       : "Por confirmar"}
@@ -633,7 +686,7 @@ export function CheckoutView() {
                 </div>
                 <div className="pt-2 border-t border-[#F0E8F2] flex items-center justify-between">
                   <span className="text-sm font-bold text-[#2E2A3B]">TOTAL:</span>
-                  <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(finalSubtotal)}</span>
+                  <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(payableTotal)}</span>
                 </div>
               </div>
 

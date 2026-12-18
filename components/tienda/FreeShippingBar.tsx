@@ -7,20 +7,26 @@ import { formatCOP } from "@/lib/utils";
 interface FreeShippingBarProps {
   amount: number;
   compact?: boolean;
+  freeByCoupon?: boolean;
 }
 
-export function FreeShippingBar({ amount, compact = false }: FreeShippingBarProps) {
+export function FreeShippingBar({
+  amount,
+  compact = false,
+  freeByCoupon = false,
+}: FreeShippingBarProps) {
   const { remaining, percent, qualified } = getFreeShippingProgress(
     amount,
     FREE_SHIPPING_THRESHOLD
   );
+  const isFree = qualified || freeByCoupon;
 
   return (
     <div
       className={`rounded-2xl border transition-colors ${
         compact ? "p-2.5 space-y-1.5" : "p-3.5 space-y-2"
       } ${
-        qualified
+        isFree
           ? "bg-[#ECFDF5] border-[#A7F3D0]"
           : "bg-[#FFF7FA] border-[#F8D0E2]"
       }`}
@@ -30,12 +36,12 @@ export function FreeShippingBar({ amount, compact = false }: FreeShippingBarProp
           className={`rounded-lg flex items-center justify-center shrink-0 ${
             compact ? "w-6 h-6" : "w-7 h-7"
           } ${
-            qualified
+            isFree
               ? "bg-[#10B981] text-white"
               : "bg-[#FCE4EF] text-[#6D4BB8]"
           }`}
         >
-          {qualified ? (
+          {isFree ? (
             <CheckCircle2 className="w-3.5 h-3.5" />
           ) : (
             <Truck className="w-3.5 h-3.5" />
@@ -46,10 +52,12 @@ export function FreeShippingBar({ amount, compact = false }: FreeShippingBarProp
           className={`${
             compact ? "text-[11px]" : "text-xs"
           } font-semibold leading-snug ${
-            qualified ? "text-[#065F46]" : "text-[#2E2A3B]"
+            isFree ? "text-[#065F46]" : "text-[#2E2A3B]"
           }`}
         >
-          {qualified ? (
+          {freeByCoupon ? (
+            <>¡Tienes ENVÍO GRATIS activado por tu cupón! 🎉</>
+          ) : qualified ? (
             <>¡Superaste {formatCOP(FREE_SHIPPING_THRESHOLD)} y tienes ENVÍO GRATIS!</>
           ) : (
             <>
@@ -70,11 +78,11 @@ export function FreeShippingBar({ amount, compact = false }: FreeShippingBarProp
       <div className="w-full h-2 rounded-full bg-white/90 border border-[#F0E8F2] overflow-hidden">
         <div
           className={`h-full rounded-full transition-all duration-300 ${
-            qualified
+            isFree
               ? "bg-[#10B981]"
               : "bg-gradient-to-r from-[#F472A8] to-[#6D4BB8]"
           }`}
-          style={{ width: `${percent}%` }}
+          style={{ width: `${freeByCoupon ? 100 : percent}%` }}
         />
       </div>
     </div>

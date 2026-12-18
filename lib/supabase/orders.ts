@@ -65,6 +65,14 @@ export async function getOrderByCodeAndToken(
           internal_notes: data.internal_notes,
           created_at: data.created_at,
           parent_order_code: data.parent_order_code || undefined,
+          coupon_code: data.coupon_code || undefined,
+          discount_amount:
+            data.discount_amount != null ? Number(data.discount_amount) : undefined,
+          wallet_amount_used:
+            data.wallet_amount_used != null
+              ? Number(data.wallet_amount_used)
+              : undefined,
+          free_shipping_coupon: Boolean(data.free_shipping_coupon),
           order_items: (data.order_items || []).map((i: Record<string, unknown>) => ({
             id: String(i.id),
             order_id: String(i.order_id),

@@ -62,6 +62,11 @@ export async function getAllAdminOrdersAction(): Promise<Order[]> {
             coupon_code: d.coupon_code || undefined,
             discount_amount:
               d.discount_amount != null ? Number(d.discount_amount) : undefined,
+            wallet_amount_used:
+              d.wallet_amount_used != null
+                ? Number(d.wallet_amount_used)
+                : undefined,
+            free_shipping_coupon: Boolean(d.free_shipping_coupon),
             order_items: (d.order_items || []).map((i: any) => ({
               id: i.id,
               order_id: i.order_id,

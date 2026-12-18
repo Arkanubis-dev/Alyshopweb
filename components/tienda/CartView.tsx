@@ -33,7 +33,9 @@ export function CartView() {
   const subtotal = hasHydrated ? getSubtotal() : 0;
   const discountAmount = hasHydrated ? getDiscountAmount() : 0;
   const finalSubtotal = hasHydrated ? getFinalSubtotal() : 0;
-  const hasFreeShipping = finalSubtotal >= FREE_SHIPPING_THRESHOLD;
+  const hasFreeShipping =
+    finalSubtotal >= FREE_SHIPPING_THRESHOLD ||
+    appliedCoupon?.discount_type === "free_shipping";
   const cartItems = hasHydrated ? items : [];
 
   return (
@@ -184,7 +186,10 @@ export function CartView() {
               Resumen de compra
             </h2>
 
-            <FreeShippingBar amount={finalSubtotal} />
+            <FreeShippingBar
+              amount={finalSubtotal}
+              freeByCoupon={appliedCoupon?.discount_type === "free_shipping"}
+            />
 
             <CouponBox />
 

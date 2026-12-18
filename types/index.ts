@@ -126,11 +126,17 @@ export interface AdminShellData {
   }[];
 }
 
+export type CouponDiscountType =
+  | "percent"
+  | "fixed"
+  | "free_shipping"
+  | "wallet_credit";
+
 export interface Coupon {
   id: string;
   code: string;
   description: string;
-  discount_type: "percent" | "fixed";
+  discount_type: CouponDiscountType;
   discount_value: number;
   min_order_amount: number;
   max_discount_amount?: number;
@@ -138,7 +144,29 @@ export interface Coupon {
   used_count: number;
   expires_at?: string;
   is_active: boolean;
+  is_single_use?: boolean;
+  intended_email?: string;
+  redeemed_by_email?: string;
+  redeemed_at?: string;
+  redeemed_order_code?: string;
   created_at: string;
+}
+
+export interface WalletTransactionRecord {
+  id: string;
+  user_id: string;
+  email: string;
+  type: "credit_coupon" | "debit_order" | "refund";
+  amount: number;
+  coupon_code?: string;
+  order_code?: string;
+  description: string;
+  created_at: string;
+}
+
+export interface UserWalletState {
+  balance: number;
+  transactions: WalletTransactionRecord[];
 }
 
 export interface FlashDealsConfig {
@@ -223,6 +251,8 @@ export interface Order {
   parent_order_code?: string; // Código del pedido original si proviene de un despacho parcial
   coupon_code?: string;
   discount_amount?: number;
+  wallet_amount_used?: number;
+  free_shipping_coupon?: boolean;
 }
 
 export interface UpdateOrderInput {

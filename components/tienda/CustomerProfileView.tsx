@@ -20,6 +20,8 @@ import {
   ExternalLink,
   Bell,
   Trash2,
+  Wallet,
+  Sparkles,
 } from "lucide-react";
 import {
   CustomerAccountState,
@@ -27,6 +29,8 @@ import {
   getCurrentCustomerProfileAction,
   saveCustomerProfileAction,
 } from "@/app/actions/customer-profile";
+import { getMyWalletAction, redeemWalletCodeAction } from "@/app/actions/wallet";
+import { UserWalletState } from "@/types";
 import { signOutCustomer } from "@/lib/customer-auth";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { formatCOP } from "@/lib/utils";
@@ -51,13 +55,29 @@ export function CustomerProfileView() {
   const [neighborhood, setNeighborhood] = useState("");
   const [address, setAddress] = useState("");
   const [indications, setIndications] = useState("");
+  const [wallet, setWallet] = useState<UserWalletState>({
+    balance: 0,
+    transactions: [],
+  });
+  const [walletCode, setWalletCode] = useState("");
+  const [redeemingWallet, setRedeemingWallet] = useState(false);
+  const [walletMsg, setWalletMsg] = useState<{
+    type: "ok" | "error";
+    text: string;
+  } | null>(null);
 
   useEffect(() => {
     let active = true;
     (async () => {
-      const state = await getCurrentCustomerProfileAction();
+      const [state, walletRes] = await Promise.all([
+        getCurrentCustomerProfileAction(),
+        getMyWalletAction(),
+      ]);
       if (!active) return;
       setAccount(state);
+      if (walletRes.authenticated) {
+        setWallet(walletRes.wallet);
+      }
       if (state.profile) {
         setFullName(state.profile.full_name || "");
         setIdNumber(state.profile.id_number || "");
@@ -106,6 +126,32 @@ export function CustomerProfileView() {
     setSaving(false);
   };
 
+  const handleRedeemWallet = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!walletCode.trim()) return;
+    setRedeemingWallet(true);
+    setWalletMsg(null);
+
+    const res = await redeemWalletCodeAction(walletCode);
+    if (res.success) {
+      const refreshed = await getMyWalletAction();
+      if (refreshed.authenticated) {
+        setWallet(refreshed.wallet);
+      }
+      setWalletCode("");
+      setWalletMsg({
+        type: "ok",
+        text: `¡Listo! Acreditamos ${formatCOP(res.amountCredited || 0)} a tu Monedero Virtual. Ya puedes usarlo en tus compras.`,
+      });
+    } else {
+      setWalletMsg({
+        type: "error",
+        text: res.error || "No pudimos redimir este código.",
+      });
+    }
+    setRedeemingWallet(false);
+  };
+
   const handleLogout = async () => {
     await signOutCustomer();
     setAccount({ authenticated: false, profile: null, orders: [] });
@@ -148,7 +194,7 @@ export function CustomerProfileView() {
               Tu cuenta en alyshop
             </h1>
             <p className="text-xs sm:text-sm text-[#7A7590] leading-relaxed">
-              Inicia sesión con tu cuenta de Google para guardar tu nombre, cédula, celular y dirección de entrega de forma segura y comprar mucho más rápido.
+              Inicia sesión con tu cuenta de Google para guardar tu dirección, ver tus pedidos y redimir códigos o bonos en tu <strong>Monedero Virtual</strong>.
             </p>
           </div>
 
@@ -241,6 +287,99 @@ export function CustomerProfileView() {
           </button>
         </div>
       )}
+
+      {/* Monedero Virtual y Redención de Códigos */}
+      <div className="bg-gradient-to-br from-[#FAF5FB] via-white to-[#FFF5FA] rounded-3xl border border-[#E6DCEB] shadow-xs p-5 sm:p-6 space-y-4">
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-12 h-12 rounded-2xl bg-[#6D4BB8] text-white flex items-center justify-center shrink-0">
+              <Wallet className="w-6 h-6 text-[#F472A8]" />
+            </div>
+            <div>
+              <span className="text-[11px] font-extrabold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-1">
+                <Sparkles className="w-3 h-3 text-[#F472A8]" />
+                Monedero Virtual alyshop
+              </span>
+              <p className="text-2xl font-black text-[#2E2A3B]">
+                {formatCOP(wallet.balance)}
+              </p>
+            </div>
+          </div>
+
+          <form
+            onSubmit={handleRedeemWallet}
+            className="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 w-full sm:w-auto sm:min-w-[330px]"
+          >
+            <input
+              type="text"
+              value={walletCode}
+              onChange={(e) => {
+                setWalletCode(e.target.value.toUpperCase());
+                if (walletMsg) setWalletMsg(null);
+              }}
+              placeholder="Redimir código o cupón de billetera"
+              className="flex-1 text-xs sm:text-sm px-3.5 py-2.5 rounded-xl bg-white border border-[#E6DCEB] uppercase font-bold focus:outline-none focus:border-[#6D4BB8]"
+            />
+            <button
+              type="submit"
+              disabled={redeemingWallet || !walletCode.trim()}
+              className="px-4 py-2.5 rounded-xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs font-extrabold disabled:opacity-60 cursor-pointer inline-flex items-center justify-center gap-1.5 shrink-0"
+            >
+              {redeemingWallet && (
+                <Loader2 className="w-3.5 h-3.5 animate-spin" />
+              )}
+              <span>Redimir código</span>
+            </button>
+          </form>
+        </div>
+
+        {walletMsg && (
+          <div
+            className={`p-3 rounded-2xl text-xs font-bold flex items-center gap-2 border ${
+              walletMsg.type === "ok"
+                ? "bg-emerald-50 border-emerald-200 text-emerald-800"
+                : "bg-rose-50 border-rose-200 text-rose-700"
+            }`}
+          >
+            {walletMsg.type === "ok" ? (
+              <CheckCircle2 className="w-4 h-4 shrink-0" />
+            ) : (
+              <AlertCircle className="w-4 h-4 shrink-0" />
+            )}
+            <span>{walletMsg.text}</span>
+          </div>
+        )}
+
+        {wallet.transactions.length > 0 && (
+          <div className="pt-3 border-t border-[#F0E8F2] space-y-2">
+            <span className="text-[11px] font-bold uppercase tracking-wider text-[#7A7590] block">
+              Movimientos recientes de tu billetera
+            </span>
+            <div className="space-y-1.5 max-h-36 overflow-y-auto">
+              {wallet.transactions.slice(0, 6).map((tx) => (
+                <div
+                  key={tx.id}
+                  className="flex items-center justify-between text-xs px-3 py-2 rounded-xl bg-white border border-[#F0E8F2]"
+                >
+                  <span className="text-[#2E2A3B] font-medium truncate">
+                    {tx.description}
+                  </span>
+                  <span
+                    className={`font-extrabold shrink-0 ${
+                      tx.type === "debit_order"
+                        ? "text-rose-600"
+                        : "text-emerald-700"
+                    }`}
+                  >
+                    {tx.type === "debit_order" ? "-" : "+"}
+                    {formatCOP(tx.amount)}
+                  </span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Formulario de datos personales y entrega */}
       <form
