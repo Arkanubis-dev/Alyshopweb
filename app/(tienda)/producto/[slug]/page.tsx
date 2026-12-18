@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import {
+  getCategories,
   getProductBySlug,
   getRelatedProducts,
   getStoreSettings,
@@ -78,53 +79,131 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const [relatedProducts, settings] = await Promise.all([
+  const [relatedProducts, settings, categories] = await Promise.all([
     getRelatedProducts(product.category_id, product.id, 4),
     getStoreSettings(),
+    getCategories(),
   ]);
+
+  const categorySlug =
+    categories.find((c) => c.id === product.category_id)?.slug || "todos";
 
   const whatsappNumber =
     settings?.whatsapp?.number || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "573213052913";
 
+  const productImages = product.images
+    .map((img) => img.url)
+    .filter((url) => Boolean(url && url !== "/placeholder.png"))
+    .map((url) => (url.startsWith("http") ? url : `${baseUrl}${url}`));
+
+  const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+
   // Product JSON-LD structured data for Google Rich Snippets
-  const jsonLd = {
-    "@context": "https://schema.org/",
+  const jsonLdProduct = {
+    "@context": "https://schema.org",
     "@type": "Product",
     name: product.name,
-    image: product.images.map((img) => img.url),
-    description: product.description,
+    image: productImages.length > 0 ? productImages : [`${baseUrl}/og-image.jpg`],
+    description:
+      product.description?.trim() ||
+      `${product.name} disponible en alyshop Colombia con envíos seguros a todo el país.`,
     sku: product.sku || product.id,
     brand: {
       "@type": "Brand",
       name: product.brand || "alyshop",
     },
+    ...(product.category_name ? { category: product.category_name } : {}),
     offers: {
       "@type": "Offer",
       url: `${baseUrl}/producto/${product.slug}`,
       priceCurrency: "COP",
       price: product.price,
+      priceValidUntil,
       itemCondition: "https://schema.org/NewCondition",
       availability:
         product.stock > 0
           ? "https://schema.org/InStock"
           : "https://schema.org/OutOfStock",
+      shippingDetails: {
+        "@type": "OfferShippingDetails",
+        shippingDestination: {
+          "@type": "DefinedRegion",
+          addressCountry: "CO",
+        },
+        deliveryTime: {
+          "@type": "ShippingDeliveryTime",
+          handlingTime: {
+            "@type": "QuantitativeValue",
+            minValue: 0,
+            maxValue: 1,
+            unitCode: "DAY",
+          },
+          transitTime: {
+            "@type": "QuantitativeValue",
+            minValue: 1,
+            maxValue: 5,
+            unitCode: "DAY",
+          },
+        },
+      },
+      hasMerchantReturnPolicy: {
+        "@type": "MerchantReturnPolicy",
+        applicableCountry: "CO",
+        returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
+        merchantReturnDays: 5,
+        returnMethod: "https://schema.org/ReturnByMail",
+      },
       seller: {
         "@type": "Organization",
         name: "alyshop Colombia",
+        url: baseUrl,
       },
     },
-    aggregateRating: {
-      "@type": "AggregateRating",
-      ratingValue: product.rating_avg.toString(),
-      reviewCount: Math.max(1, product.rating_count).toString(),
-    },
+    ...(product.rating_count > 0 && product.rating_avg > 0
+      ? {
+          aggregateRating: {
+            "@type": "AggregateRating",
+            ratingValue: Number(product.rating_avg).toFixed(1),
+            reviewCount: product.rating_count,
+          },
+        }
+      : {}),
+  };
+
+  const jsonLdBreadcrumb = {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    itemListElement: [
+      {
+        "@type": "ListItem",
+        position: 1,
+        name: "Inicio",
+        item: baseUrl,
+      },
+      {
+        "@type": "ListItem",
+        position: 2,
+        name: product.category_name || "Catálogo",
+        item: `${baseUrl}/categoria/${categorySlug}`,
+      },
+      {
+        "@type": "ListItem",
+        position: 3,
+        name: product.name,
+        item: `${baseUrl}/producto/${product.slug}`,
+      },
+    ],
   };
 
   return (
     <>
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdProduct) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdBreadcrumb) }}
       />
       <ProductDetailView
         product={product}

@@ -108,16 +108,35 @@ export default async function RootLayout({
   const settings = await getAdminSettingsAction();
   const themeCSS = generateThemeCSS(settings);
 
+  const socialProfiles = [
+    settings?.instagram_url,
+    settings?.facebook_url,
+    settings?.tiktok_url,
+  ].filter((url): url is string => Boolean(url && url.trim()));
+
+  const logoSrc = settings?.logo_url?.trim()
+    ? settings.logo_url.trim()
+    : `${baseUrl}/icon.png`;
+
   const jsonLdOrg = {
     "@context": "https://schema.org",
     "@type": "OnlineStore",
     name: settings?.name || "alyshop",
     url: baseUrl,
-    logo: settings?.logo_url || `${baseUrl}/logo.png`,
+    logo: logoSrc,
+    image: `${baseUrl}/og-image.jpg`,
+    email: "admin@alyshopoficial.com",
     description:
       settings?.slogan ||
-      "Tienda online con variedad de artículos para el hogar, cocina, ropa, belleza, tecnología, juguetes, papelería y mascotas en Colombia.",
+      "Tienda online en Colombia con papelería kawaii, cosméticos, perfumes y regalos personalizados en Bogotá y envíos a todo el país.",
     telephone: `+${settings?.whatsapp_number || "573213052913"}`,
+    contactPoint: {
+      "@type": "ContactPoint",
+      telephone: `+${settings?.whatsapp_number || "573213052913"}`,
+      contactType: "customer service",
+      areaServed: "CO",
+      availableLanguage: ["es"],
+    },
     address: {
       "@type": "PostalAddress",
       addressLocality: settings?.city || "Bogotá",
@@ -126,6 +145,23 @@ export default async function RootLayout({
     currenciesAccepted: "COP",
     paymentAccepted: "Transferencia Bancaria, Pago contra entrega, Nequi, Daviplata",
     priceRange: "$$",
+    ...(socialProfiles.length > 0 ? { sameAs: socialProfiles } : {}),
+  };
+
+  const jsonLdWebsite = {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    name: settings?.name || "alyshop",
+    url: baseUrl,
+    inLanguage: "es-CO",
+    potentialAction: {
+      "@type": "SearchAction",
+      target: {
+        "@type": "EntryPoint",
+        urlTemplate: `${baseUrl}/buscar?q={search_term_string}`,
+      },
+      "query-input": "required name=search_term_string",
+    },
   };
 
   return (
@@ -137,6 +173,10 @@ export default async function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdOrg) }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLdWebsite) }}
         />
         <style
           id="dynamic-theme-styles"
