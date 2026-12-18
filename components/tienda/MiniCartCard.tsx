@@ -5,14 +5,15 @@ import Link from "next/link";
 import { ShoppingBag, ArrowRight, Trash2 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { formatCOP } from "@/lib/utils";
+import { FreeShippingBar } from "./FreeShippingBar";
 
 export function MiniCartCard() {
   const items = useCartStore((state) => state.items);
   const removeItem = useCartStore((state) => state.removeItem);
-  const getSubtotal = useCartStore((state) => state.getSubtotal);
+  const getFinalSubtotal = useCartStore((state) => state.getFinalSubtotal);
   const hasHydrated = useCartStore((state) => state.hasHydrated);
 
-  const subtotal = hasHydrated ? getSubtotal() : 0;
+  const subtotal = hasHydrated ? getFinalSubtotal() : 0;
   const cartItems = hasHydrated ? items : [];
 
   return (
@@ -89,6 +90,9 @@ export function MiniCartCard() {
               + {cartItems.length - 3} producto(s) más
             </p>
           )}
+
+          {/* Free shipping progress bar */}
+          <FreeShippingBar amount={subtotal} compact />
 
           {/* Subtotal */}
           <div className="pt-2 border-t border-[#F0E8F2] flex items-center justify-between">

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -22,7 +22,10 @@ import { Product } from "@/types";
 import { formatCOP } from "@/lib/utils";
 import { useCartStore } from "@/store/useCartStore";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
+import { useHistoryStore } from "@/store/useHistoryStore";
 import { ProductCard } from "./ProductCard";
+import { ProductReviewsSection } from "./ProductReviewsSection";
+import { PersonalizedRecommendations } from "./PersonalizedRecommendations";
 
 interface ProductDetailViewProps {
   product: Product;
@@ -43,6 +46,11 @@ export function ProductDetailView({
   const addItem = useCartStore((state) => state.addItem);
   const isFavorite = useFavoritesStore((state) => state.isFavorite(product.id));
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
+  const recordProductView = useHistoryStore((state) => state.recordView);
+
+  useEffect(() => {
+    recordProductView(product);
+  }, [product, recordProductView]);
 
   const isOutOfStock = product.stock <= 0;
   const isLowStock = !isOutOfStock && product.stock <= product.low_stock_threshold;
@@ -389,6 +397,15 @@ export function ProductDetailView({
         </div>
       </div>
 
+      {/* Reseñas verificadas con fotos reales */}
+      <ProductReviewsSection
+        productId={product.id}
+        productName={product.name}
+        productSlug={product.slug}
+        initialAvg={product.rating_avg}
+        initialCount={product.rating_count}
+      />
+
       {/* Related Products Section */}
       {relatedProducts.length > 0 && (
         <section className="space-y-4 pt-4">
@@ -413,6 +430,13 @@ export function ProductDetailView({
           </div>
         </section>
       )}
+
+      {/* Vistos recientemente y sugerencias por historial */}
+      <PersonalizedRecommendations
+        catalogProducts={relatedProducts}
+        excludeProductId={product.id}
+        maxItems={4}
+      />
     </div>
   );
 }

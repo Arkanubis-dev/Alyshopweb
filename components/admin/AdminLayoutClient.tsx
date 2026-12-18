@@ -18,6 +18,8 @@ import {
   Sparkles,
   Users,
   Bell,
+  Tag,
+  ShoppingCart,
 } from "lucide-react";
 import { Logo } from "@/components/tienda/Logo";
 import { logoutAdminAction } from "@/app/actions/auth";
@@ -35,6 +37,8 @@ const NAV_ITEMS = [
   { name: "Inventario", href: "/admin/inventario", icon: Boxes },
   { name: "Pedidos", href: "/admin/pedidos", icon: ShoppingBag },
   { name: "Clientes", href: "/admin/clientes", icon: Users },
+  { name: "Cupones y Flash", href: "/admin/cupones", icon: Tag },
+  { name: "Carritos Aband.", href: "/admin/carritos", icon: ShoppingCart },
   { name: "Notificaciones", href: "/admin/notificaciones", icon: Bell },
   { name: "Banners", href: "/admin/banners", icon: ImageIcon },
   { name: "Ajustes", href: "/admin/ajustes", icon: Settings },

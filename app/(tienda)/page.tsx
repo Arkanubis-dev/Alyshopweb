@@ -2,7 +2,9 @@ import {
   getCategories,
   getFeaturedProducts,
   getBanners,
+  getProductsByCategory,
 } from "@/lib/supabase/queries";
+import { getFlashDealsConfigAction } from "@/app/actions/coupons";
 import { MOCK_TRUST_ITEMS } from "@/lib/mock-data";
 import { CategorySidebar } from "@/components/tienda/CategorySidebar";
 import { HeroCarousel } from "@/components/tienda/HeroCarousel";
@@ -11,16 +13,33 @@ import { ProductGrid } from "@/components/tienda/ProductGrid";
 import { TrustCards } from "@/components/tienda/TrustCards";
 import { MiniCartCard } from "@/components/tienda/MiniCartCard";
 import { PromoBannerCard } from "@/components/tienda/PromoBannerCard";
+import { FlashDealsSection } from "@/components/tienda/FlashDealsSection";
+import { PersonalizedRecommendations } from "@/components/tienda/PersonalizedRecommendations";
 
 export const revalidate = 60; // ISR cache revalidation every 60 seconds
 
 export default async function HomePage() {
   // Fetch real data from Supabase (or automatic mock fallback if no credentials yet)
-  const [categories, featuredProducts, bannerSlides] = await Promise.all([
+  const [
+    categories,
+    featuredProducts,
+    bannerSlides,
+    { products: allProducts },
+    flashConfig,
+  ] = await Promise.all([
     getCategories(),
     getFeaturedProducts(),
     getBanners(),
+    getProductsByCategory("todos"),
+    getFlashDealsConfigAction(),
   ]);
+
+  const flashProducts =
+    flashConfig.product_ids.length > 0
+      ? allProducts.filter((p) => flashConfig.product_ids.includes(p.id))
+      : allProducts.filter(
+          (p) => p.compare_price && p.compare_price > p.price && p.stock > 0
+        );
 
   const trustItems = MOCK_TRUST_ITEMS;
 
@@ -45,12 +64,18 @@ export default async function HomePage() {
           {/* b) Fila de Categorías Circulares */}
           <CategoryPills categories={categories} />
 
-          {/* c) Sección "Productos destacados" (4 columnas en desktop) */}
+          {/* c) Ofertas Relámpago con cuenta regresiva */}
+          <FlashDealsSection config={flashConfig} products={flashProducts} />
+
+          {/* d) Sección "Productos destacados" (4 columnas en desktop) */}
           <ProductGrid
             title="Productos destacados"
             products={featuredProducts}
             viewAllLink="/categoria/todos"
           />
+
+          {/* e) Vistos recientemente y recomendaciones por historial */}
+          <PersonalizedRecommendations catalogProducts={allProducts} />
 
           {/* Mobile & Tablet Fallback for Right Column Elements */}
           <div className="lg:hidden space-y-6 pt-4 border-t border-[#F0E8F2]">

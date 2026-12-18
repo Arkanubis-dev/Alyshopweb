@@ -42,6 +42,69 @@ export interface Product {
   created_at?: string;
 }
 
+export interface ProductReview {
+  id: string;
+  product_id: string;
+  order_id?: string;
+  order_code?: string;
+  user_id?: string;
+  customer_name: string;
+  rating: number;
+  comment: string;
+  photo_urls: string[];
+  is_verified_purchase: boolean;
+  is_approved: boolean;
+  created_at: string;
+}
+
+export interface Coupon {
+  id: string;
+  code: string;
+  description: string;
+  discount_type: "percent" | "fixed";
+  discount_value: number;
+  min_order_amount: number;
+  max_discount_amount?: number;
+  max_uses?: number;
+  used_count: number;
+  expires_at?: string;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface FlashDealsConfig {
+  enabled: boolean;
+  title: string;
+  subtitle: string;
+  ends_at?: string;
+  rolling_hours?: number;
+  product_ids: string[];
+}
+
+export interface AbandonedCartItemSnapshot {
+  product_id: string;
+  name: string;
+  slug: string;
+  price: number;
+  quantity: number;
+  image_url?: string;
+}
+
+export interface AbandonedCartRecord {
+  id: string;
+  session_key: string;
+  user_id?: string;
+  customer_email: string;
+  customer_name?: string;
+  items: AbandonedCartItemSnapshot[];
+  subtotal: number;
+  reminder_count: number;
+  last_reminded_at?: string;
+  recovered: boolean;
+  updated_at: string;
+  created_at: string;
+}
+
 export interface CartItem {
   product: Product;
   quantity: number;
@@ -89,6 +152,8 @@ export interface Order {
   created_at: string;
   order_items?: OrderItem[];
   parent_order_code?: string; // Código del pedido original si proviene de un despacho parcial
+  coupon_code?: string;
+  discount_amount?: number;
 }
 
 export interface UpdateOrderInput {

@@ -1,4 +1,4 @@
-import { Order, OrderStatus } from "@/types";
+import { AbandonedCartItemSnapshot, Order, OrderStatus } from "@/types";
 import { formatCOP } from "@/lib/utils";
 import { getPublicSiteUrl } from "@/lib/site-url";
 
@@ -189,9 +189,27 @@ function renderOrderItemsTable(order: Order): string {
       <tr>
         <td colspan="2" align="right" style="padding:8px 10px;font-size:12px;color:#7A7590;">Envío</td>
         <td align="right" style="padding:8px 10px;font-size:12px;color:#2E2A3B;">${
-          order.shipping_cost > 0 ? escapeHtml(formatCOP(order.shipping_cost)) : "Por confirmar"
+          order.delivery_method === "recoger"
+            ? "Gratis (Recoger)"
+            : order.total >= 90000 && order.shipping_cost === 0
+            ? "GRATIS (≥ $90.000)"
+            : order.shipping_cost > 0
+            ? escapeHtml(formatCOP(order.shipping_cost))
+            : "Por confirmar"
         }</td>
       </tr>
+      ${
+        order.discount_amount && order.discount_amount > 0
+          ? `<tr>
+              <td colspan="2" align="right" style="padding:8px 10px;font-size:12px;color:#059669;font-weight:700;">Cupón ${escapeHtml(
+                order.coupon_code || ""
+              )}</td>
+              <td align="right" style="padding:8px 10px;font-size:12px;color:#059669;font-weight:700;">-${escapeHtml(
+                formatCOP(order.discount_amount)
+              )}</td>
+            </tr>`
+          : ""
+      }
       <tr style="background-color:#FFF5F9;">
         <td colspan="2" align="right" style="padding:10px;font-size:14px;font-weight:800;color:#31104C;">TOTAL</td>
         <td align="right" style="padding:10px;font-size:15px;font-weight:800;color:#31104C;">${escapeHtml(formatCOP(order.total))}</td>
@@ -518,4 +536,120 @@ export async function sendSupportTicketEmails(
   }
 
   return adminSent;
+}
+
+export async function sendNewReviewAdminEmail({
+  productName,
+  productSlug,
+  customerName,
+  rating,
+  comment,
+  orderCode,
+  photosCount,
+}: {
+  productName: string;
+  productSlug?: string;
+  customerName: string;
+  rating: number;
+  comment: string;
+  orderCode?: string;
+  photosCount: number;
+}): Promise<void> {
+  const siteUrl = getPublicSiteUrl();
+  const adminEmail = getAdminNotificationEmail();
+  const stars = "★".repeat(rating) + "☆".repeat(Math.max(0, 5 - rating));
+
+  await sendEmailSafe({
+    to: adminEmail,
+    subject: `[NUEVA RESEÑA ${rating}★] ${productName} — ${customerName}`,
+    html: renderEmailShell({
+      badge: "Reseña Verificada",
+      title: `${customerName} calificó "${productName}" con ${rating}/5`,
+      intro: "Un comprador verificado dejó una nueva opinión en tu tienda.",
+      bodyHtml: `
+      <div style="background-color:#FAF5FB;border:1px solid #EFE4F4;border-radius:12px;padding:14px 16px;font-size:13px;line-height:1.6;">
+        <div><strong>Calificación:</strong> <span style="color:#EAB308;font-size:15px;">${stars}</span> (${rating}/5)</div>
+        ${orderCode ? `<div><strong>Pedido verificado:</strong> ${escapeHtml(orderCode)}</div>` : ""}
+        <div><strong>Fotos adjuntas:</strong> ${photosCount}</div>
+        <div style="margin-top:8px;"><strong>Opinión:</strong><br/>${escapeHtml(comment)}</div>
+      </div>`,
+      ctaLabel: "Ver producto en tienda",
+      ctaUrl: productSlug ? `${siteUrl}/producto/${productSlug}` : siteUrl,
+    }),
+  });
+}
+
+export async function sendAbandonedCartReminderEmail({
+  email,
+  name,
+  items,
+  subtotal,
+}: {
+  email: string;
+  name?: string | null;
+  items: AbandonedCartItemSnapshot[];
+  subtotal: number;
+}): Promise<boolean> {
+  const siteUrl = getPublicSiteUrl();
+  const adminEmail = getAdminNotificationEmail();
+  const cartUrl = `${siteUrl}/carrito`;
+  const greetingName = name?.trim() || "cliente";
+
+  const rowsHtml = items
+    .slice(0, 5)
+    .map(
+      (item) => `
+      <tr>
+        <td style="padding:8px 10px;border-bottom:1px solid #F0E8F2;font-size:13px;color:#2E2A3B;">
+          ${escapeHtml(item.name)}
+        </td>
+        <td align="center" style="padding:8px 10px;border-bottom:1px solid #F0E8F2;font-size:13px;color:#5D5770;">
+          x${item.quantity}
+        </td>
+        <td align="right" style="padding:8px 10px;border-bottom:1px solid #F0E8F2;font-size:13px;font-weight:700;color:#2E2A3B;">
+          ${escapeHtml(formatCOP(item.price * item.quantity))}
+        </td>
+      </tr>`
+    )
+    .join("");
+
+  const bodyHtml = `
+  <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border:1px solid #F0E8F2;border-radius:12px;overflow:hidden;">
+    <thead>
+      <tr style="background-color:#FAF5FB;">
+        <th align="left" style="padding:9px 10px;font-size:11px;text-transform:uppercase;color:#6D4BB8;">Producto</th>
+        <th align="center" style="padding:9px 10px;font-size:11px;text-transform:uppercase;color:#6D4BB8;">Cant.</th>
+        <th align="right" style="padding:9px 10px;font-size:11px;text-transform:uppercase;color:#6D4BB8;">Subtotal</th>
+      </tr>
+    </thead>
+    <tbody>${rowsHtml}</tbody>
+    <tfoot>
+      <tr style="background-color:#FFF5F9;">
+        <td colspan="2" align="right" style="padding:10px;font-size:13px;font-weight:800;color:#31104C;">Subtotal guardado</td>
+        <td align="right" style="padding:10px;font-size:14px;font-weight:800;color:#31104C;">${escapeHtml(formatCOP(subtotal))}</td>
+      </tr>
+    </tfoot>
+  </table>
+  <p style="margin:14px 0 0 0;font-size:12px;color:#6D4BB8;font-weight:600;">
+    ${
+      subtotal >= 90000
+        ? "🎉 ¡Tu carrito ya califica para ENVÍO GRATIS!"
+        : `🚚 Recuerda que en compras desde ${escapeHtml(formatCOP(90000))} tienes ENVÍO GRATIS a toda Colombia.`
+    }
+  </p>`;
+
+  return sendEmailSafe({
+    to: email,
+    subject: `¡${greetingName}, dejaste productos esperándote en Alyshop!`,
+    replyTo: adminEmail,
+    html: renderEmailShell({
+      badge: "Tu Carrito Te Espera",
+      title: `¡Hola ${greetingName}! Tus productos siguen disponibles`,
+      intro:
+        "Guardamos los artículos que dejaste en tu carrito para que completes tu compra antes de que se agoten.",
+      bodyHtml,
+      ctaLabel: "Volver a mi carrito",
+      ctaUrl: cartUrl,
+    }),
+  });
 }

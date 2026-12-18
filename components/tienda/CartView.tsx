@@ -15,16 +15,25 @@ import {
 } from "lucide-react";
 import { useCartStore } from "@/store/useCartStore";
 import { formatCOP } from "@/lib/utils";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
+import { FreeShippingBar } from "./FreeShippingBar";
+import { CouponBox } from "./CouponBox";
 
 export function CartView() {
   const items = useCartStore((state) => state.items);
   const removeItem = useCartStore((state) => state.removeItem);
   const updateQuantity = useCartStore((state) => state.updateQuantity);
   const clearCart = useCartStore((state) => state.clearCart);
+  const appliedCoupon = useCartStore((state) => state.appliedCoupon);
   const getSubtotal = useCartStore((state) => state.getSubtotal);
+  const getDiscountAmount = useCartStore((state) => state.getDiscountAmount);
+  const getFinalSubtotal = useCartStore((state) => state.getFinalSubtotal);
   const hasHydrated = useCartStore((state) => state.hasHydrated);
 
   const subtotal = hasHydrated ? getSubtotal() : 0;
+  const discountAmount = hasHydrated ? getDiscountAmount() : 0;
+  const finalSubtotal = hasHydrated ? getFinalSubtotal() : 0;
+  const hasFreeShipping = finalSubtotal >= FREE_SHIPPING_THRESHOLD;
   const cartItems = hasHydrated ? items : [];
 
   return (
@@ -175,20 +184,33 @@ export function CartView() {
               Resumen de compra
             </h2>
 
+            <FreeShippingBar amount={finalSubtotal} />
+
+            <CouponBox />
+
             <div className="space-y-3 text-xs sm:text-sm">
               <div className="flex items-center justify-between text-[#7A7590]">
                 <span>Subtotal ({cartItems.reduce((acc, i) => acc + i.quantity, 0)} artículos):</span>
                 <span className="font-semibold text-[#2E2A3B]">{formatCOP(subtotal)}</span>
               </div>
 
+              {discountAmount > 0 && appliedCoupon && (
+                <div className="flex items-center justify-between text-[#059669] font-semibold">
+                  <span>Cupón ({appliedCoupon.code}):</span>
+                  <span>-{formatCOP(discountAmount)}</span>
+                </div>
+              )}
+
               <div className="flex items-center justify-between text-[#7A7590]">
                 <span>Costo de envío:</span>
-                <span className="font-semibold text-[#28795A]">Por confirmar en el checkout</span>
+                <span className="font-semibold text-[#28795A]">
+                  {hasFreeShipping ? "GRATIS 🎉" : "Por confirmar en el checkout"}
+                </span>
               </div>
 
               <div className="pt-3 border-t border-[#F0E8F2] flex items-center justify-between">
                 <span className="text-sm font-bold text-[#2E2A3B]">Total estimado:</span>
-                <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(subtotal)}</span>
+                <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(finalSubtotal)}</span>
               </div>
             </div>
 

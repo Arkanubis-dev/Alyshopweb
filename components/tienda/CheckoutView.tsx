@@ -33,6 +33,9 @@ import { signOutCustomer } from "@/lib/customer-auth";
 import { GoogleLoginButton } from "./GoogleLoginButton";
 import { useCartStore } from "@/store/useCartStore";
 import { formatCOP } from "@/lib/utils";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
+import { FreeShippingBar } from "./FreeShippingBar";
+import { CouponBox } from "./CouponBox";
 
 export function CheckoutView() {
   const router = useRouter();
@@ -43,10 +46,16 @@ export function CheckoutView() {
 
   const items = useCartStore((state) => state.items);
   const clearCart = useCartStore((state) => state.clearCart);
+  const appliedCoupon = useCartStore((state) => state.appliedCoupon);
   const getSubtotal = useCartStore((state) => state.getSubtotal);
+  const getDiscountAmount = useCartStore((state) => state.getDiscountAmount);
+  const getFinalSubtotal = useCartStore((state) => state.getFinalSubtotal);
   const hasHydrated = useCartStore((state) => state.hasHydrated);
 
   const subtotal = hasHydrated ? getSubtotal() : 0;
+  const discountAmount = hasHydrated ? getDiscountAmount() : 0;
+  const finalSubtotal = hasHydrated ? getFinalSubtotal() : 0;
+  const hasFreeShipping = finalSubtotal >= FREE_SHIPPING_THRESHOLD;
   const cartItems = hasHydrated ? items : [];
 
   const {
@@ -136,7 +145,11 @@ export function CheckoutView() {
         image_url: item.product.images[0]?.url,
       }));
 
-      const result = await createOrderAction(data, cartPayload);
+      const result = await createOrderAction(
+        data,
+        cartPayload,
+        appliedCoupon?.code
+      );
 
       if (!result.success) {
         setServerError(result.error || "No se pudo procesar el pedido. Por favor verifica tus datos.");
@@ -592,21 +605,35 @@ export function CheckoutView() {
                 ))}
               </div>
 
+              {/* Free shipping & coupon */}
+              <FreeShippingBar amount={finalSubtotal} />
+              <CouponBox />
+
               {/* Totals */}
               <div className="space-y-2 pt-3 border-t border-[#F0E8F2] text-xs sm:text-sm">
                 <div className="flex items-center justify-between text-[#7A7590]">
                   <span>Subtotal:</span>
                   <span className="font-semibold text-[#2E2A3B]">{formatCOP(subtotal)}</span>
                 </div>
+                {discountAmount > 0 && appliedCoupon && (
+                  <div className="flex items-center justify-between text-[#059669] font-semibold">
+                    <span>Cupón ({appliedCoupon.code}):</span>
+                    <span>-{formatCOP(discountAmount)}</span>
+                  </div>
+                )}
                 <div className="flex items-center justify-between text-[#7A7590]">
                   <span>Envío:</span>
                   <span className="font-semibold text-[#28795A]">
-                    {selectedDelivery === "recoger" ? "Gratis (Recoger)" : "Por confirmar"}
+                    {selectedDelivery === "recoger"
+                      ? "Gratis (Recoger)"
+                      : hasFreeShipping
+                      ? "GRATIS (Compra ≥ $90.000) 🎉"
+                      : "Por confirmar"}
                   </span>
                 </div>
                 <div className="pt-2 border-t border-[#F0E8F2] flex items-center justify-between">
                   <span className="text-sm font-bold text-[#2E2A3B]">TOTAL:</span>
-                  <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(subtotal)}</span>
+                  <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(finalSubtotal)}</span>
                 </div>
               </div>
 

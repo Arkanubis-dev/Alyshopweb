@@ -12,6 +12,9 @@ import { saveFallbackOrder } from "@/lib/orders-cache";
 import { recordOrderCustomerAction } from "./customers";
 import { sendNewOrderEmails } from "@/lib/email";
 import { resolveRequestSiteUrl } from "@/lib/site-url";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
+import { incrementCouponUsage, validateCouponAction } from "./coupons";
+import { markCustomerCartRecovered } from "@/lib/abandoned-carts";
 import crypto from "crypto";
 
 interface CartInputItem {
@@ -32,7 +35,8 @@ export interface CreateOrderResult {
 
 export async function createOrderAction(
   formData: CheckoutSchemaType,
-  cartItems: CartInputItem[]
+  cartItems: CartInputItem[],
+  couponCode?: string
 ): Promise<CreateOrderResult> {
   // 1. Validar formulario con Zod
   const validation = checkoutSchema.safeParse(formData);
@@ -68,6 +72,23 @@ export async function createOrderAction(
   // 2. Validar que el carrito no esté vacío
   if (!cartItems || cartItems.length === 0) {
     return { success: false, error: "El carrito de compras está vacío" };
+  }
+
+  // 2.1 Validar cupón en el servidor si fue aplicado
+  const rawCartSubtotal = cartItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
+  let appliedCouponCode: string | undefined;
+  let discountAmount = 0;
+
+  if (couponCode && couponCode.trim()) {
+    const couponCheck = await validateCouponAction(couponCode, rawCartSubtotal);
+    if (!couponCheck.valid || !couponCheck.coupon) {
+      return {
+        success: false,
+        error: couponCheck.error || "El cupón aplicado ya no es válido.",
+      };
+    }
+    appliedCouponCode = couponCheck.coupon.code;
+    discountAmount = couponCheck.discountAmount || 0;
   }
 
   // 3. Obtener configuración de WhatsApp
@@ -249,10 +270,33 @@ export async function createOrderAction(
         const orderCode = rpcResult.code;
         const publicToken = rpcResult.public_token;
         const subtotal = Number(rpcResult.subtotal);
-        const total = Number(rpcResult.total);
+        const total = Math.max(0, subtotal - discountAmount);
 
-        // Guardar copia local persistente de respaldo
-        saveFallbackOrder({
+        if (appliedCouponCode && discountAmount > 0 && supabase) {
+          try {
+            const { error: discErr } = await supabase
+              .from("orders")
+              .update({
+                total,
+                coupon_code: appliedCouponCode,
+                discount_amount: discountAmount,
+              })
+              .eq("code", orderCode);
+
+            if (discErr) {
+              await supabase
+                .from("orders")
+                .update({
+                  total,
+                  internal_notes: `Cupón aplicado: ${appliedCouponCode} (-${formatCOP(discountAmount)})`,
+                })
+                .eq("code", orderCode);
+            }
+          } catch {}
+          await incrementCouponUsage(appliedCouponCode);
+        }
+
+        const savedOrder: Order = {
           id: rpcResult.order_id || `ord-${Date.now()}`,
           code: orderCode,
           public_token: publicToken,
@@ -268,10 +312,24 @@ export async function createOrderAction(
           subtotal,
           shipping_cost: 0,
           total,
+          coupon_code: appliedCouponCode,
+          discount_amount: discountAmount,
           status: "pendiente",
           created_at: new Date().toISOString(),
-          order_items: [],
-        });
+          order_items: cartItems.map((ci, idx) => ({
+            id: `item-${idx}-${Date.now()}`,
+            order_id: rpcResult.order_id || orderCode,
+            product_id: ci.product_id,
+            product_name: ci.name,
+            unit_price: ci.price,
+            quantity: ci.quantity,
+            subtotal: ci.price * ci.quantity,
+            image_url: ci.image_url,
+          })),
+        };
+
+        // Guardar copia local persistente de respaldo
+        saveFallbackOrder(savedOrder);
 
         // Registrar cliente (nuevo o actualización) para futuras campañas publicitarias
         await recordOrderCustomerAction({
@@ -285,6 +343,9 @@ export async function createOrderAction(
           total,
         });
 
+        await sendNewOrderEmails(savedOrder);
+        await markCustomerCartRecovered(data.customer_email);
+
         // Construir mensaje de WhatsApp según el formato exacto requerido
         const whatsappMessage = buildWhatsAppMessage({
           orderCode,
@@ -297,8 +358,11 @@ export async function createOrderAction(
           address: fullAddress,
           neighborhood: data.neighborhood,
           deliveryText,
+          deliveryMethod: data.delivery_method,
           items: cartItems,
           subtotal,
+          couponCode: appliedCouponCode,
+          discountAmount,
           total,
           siteUrl,
           publicToken,
@@ -352,7 +416,10 @@ export async function createOrderAction(
 
     const subtotal = cartItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
     const shippingCost = 0;
-    const total = subtotal + shippingCost;
+    const total = Math.max(0, subtotal - discountAmount) + shippingCost;
+    if (appliedCouponCode) {
+      await incrementCouponUsage(appliedCouponCode);
+    }
 
     const orderItems: OrderItem[] = cartItems.map((item, idx) => ({
       id: `item-${idx}-${Date.now()}`,
@@ -381,6 +448,8 @@ export async function createOrderAction(
       subtotal,
       shipping_cost: shippingCost,
       total,
+      coupon_code: appliedCouponCode,
+      discount_amount: discountAmount,
       status: "pendiente",
       created_at: new Date().toISOString(),
       order_items: orderItems,
@@ -402,6 +471,7 @@ export async function createOrderAction(
 
     // Enviar notificación automática por correo al administrador y recibo al cliente
     await sendNewOrderEmails(newOrder);
+    await markCustomerCartRecovered(data.customer_email);
 
     const whatsappMessage = buildWhatsAppMessage({
       orderCode,
@@ -414,8 +484,11 @@ export async function createOrderAction(
       address: fullAddress,
       neighborhood: data.neighborhood,
       deliveryText,
+      deliveryMethod: data.delivery_method,
       items: cartItems,
       subtotal,
+      couponCode: appliedCouponCode,
+      discountAmount,
       total,
       siteUrl,
       publicToken,
@@ -460,8 +533,11 @@ function buildWhatsAppMessage({
   address,
   neighborhood,
   deliveryText,
+  deliveryMethod,
   items,
   subtotal,
+  couponCode,
+  discountAmount = 0,
   total,
   siteUrl,
   publicToken,
@@ -476,8 +552,11 @@ function buildWhatsAppMessage({
   address: string;
   neighborhood: string;
   deliveryText: string;
+  deliveryMethod: "envio" | "recoger";
   items: CartInputItem[];
   subtotal: number;
+  couponCode?: string;
+  discountAmount?: number;
   total: number;
   siteUrl: string;
   publicToken: string;
@@ -490,6 +569,16 @@ function buildWhatsAppMessage({
     .join("\n");
 
   const invoiceUrl = `${siteUrl}/pedido/${orderCode}?token=${publicToken}`;
+  const shippingText =
+    deliveryMethod === "recoger"
+      ? "Gratis (Recoger en punto)"
+      : total >= FREE_SHIPPING_THRESHOLD
+      ? "GRATIS 🎉 (Compra ≥ $90.000)"
+      : "Por confirmar";
+  const discountLine =
+    discountAmount > 0 && couponCode
+      ? `\n*Cupón (${couponCode}):* -${formatCOP(discountAmount)}`
+      : "";
 
   return `*Nuevo pedido alyshop*
 *Pedido:* ${orderCode}
@@ -506,8 +595,8 @@ function buildWhatsAppMessage({
 *Productos:*
 ${productLines}
 -----------------------------
-*Subtotal:* ${formatCOP(subtotal)}
-*Envío:* Por confirmar
+*Subtotal:* ${formatCOP(subtotal)}${discountLine}
+*Envío:* ${shippingText}
 *TOTAL:* ${formatCOP(total)}
 -----------------------------
 Ver factura: ${invoiceUrl}`;
