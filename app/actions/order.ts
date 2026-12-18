@@ -10,6 +10,7 @@ import { formatCOP } from "@/lib/utils";
 import { Order, OrderItem } from "@/types";
 import { saveFallbackOrder } from "@/lib/orders-cache";
 import { recordOrderCustomerAction } from "./customers";
+import { sendNewOrderEmails } from "@/lib/email";
 import crypto from "crypto";
 
 interface CartInputItem {
@@ -397,6 +398,9 @@ export async function createOrderAction(
       address: fullAddress,
       total,
     });
+
+    // Enviar notificación automática por correo al administrador y recibo al cliente
+    await sendNewOrderEmails(newOrder);
 
     const whatsappMessage = buildWhatsAppMessage({
       orderCode,

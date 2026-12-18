@@ -115,6 +115,11 @@ export async function Footer({ categories = [] }: FooterProps = {}) {
                 </Link>
               </li>
               <li>
+                <Link href="/soporte" className="hover:text-[#6D4BB8] transition-colors font-medium">
+                  Soporte, quejas y reclamos
+                </Link>
+              </li>
+              <li>
                 <Link href="/privacidad" className="hover:text-[#6D4BB8] transition-colors font-medium">
                   Política de privacidad y datos
                 </Link>

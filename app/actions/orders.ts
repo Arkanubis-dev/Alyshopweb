@@ -8,6 +8,12 @@ import { fallbackOrders, getAllFallbackOrders, removeFallbackOrder, saveFallback
 import { updateProductStockAction } from "./inventory";
 import { getAllAdminProducts } from "./products";
 import { recordOrderCustomerAction } from "./customers";
+import {
+  sendNewOrderEmails,
+  sendOrderDeletedAdminEmail,
+  sendOrderStatusChangedEmails,
+  sendOrderUpdatedAdminEmail,
+} from "@/lib/email";
 
 export async function getAllAdminOrdersAction(): Promise<Order[]> {
   try {
@@ -193,6 +199,8 @@ export async function updateOrderStatusAction(
     order.status = newStatus;
     fallbackOrders.set(order.code, order);
 
+    await sendOrderStatusChangedEmails(order, oldStatus, newStatus);
+
     revalidatePath("/admin/pedidos");
     revalidatePath("/admin/inventario");
     revalidatePath("/admin");
@@ -231,6 +239,11 @@ export async function updateOrderDetailsAction(
     order.total = total;
     order.internal_notes = internalNotes;
     fallbackOrders.set(order.code, order);
+
+    await sendOrderUpdatedAdminEmail(
+      order,
+      "Se actualizó el costo de envío o las notas internas desde Admin."
+    );
 
     revalidatePath("/admin/pedidos");
     return { success: true };
@@ -306,6 +319,7 @@ export async function updateFullOrderAction(
 
     const shippingCost = input.shipping_cost !== undefined ? Number(input.shipping_cost) : order.shipping_cost;
     const total = subtotal + shippingCost;
+    const oldStatus = order.status;
     const newStatus = input.status || order.status;
 
     // 2. Update orders table in Supabase
@@ -380,6 +394,14 @@ export async function updateFullOrderAction(
 
     fallbackOrders.set(order.code, updatedOrder);
 
+    await sendOrderUpdatedAdminEmail(
+      updatedOrder,
+      "Se editaron productos, datos del cliente o valores del pedido desde Admin."
+    );
+    if (oldStatus !== newStatus) {
+      await sendOrderStatusChangedEmails(updatedOrder, oldStatus, newStatus);
+    }
+
     revalidatePath("/admin/pedidos");
     revalidatePath(`/pedido/${order.code}`);
     revalidatePath("/admin");
@@ -417,6 +439,14 @@ export async function deleteOrderAction(
     removeFallbackOrder(orderId);
     removeFallbackOrder("ALY-0001");
     removeFallbackOrder("demo-order-1");
+
+    await sendOrderDeletedAdminEmail({
+      code: order?.code || orderId,
+      customer_name: order?.customer_name,
+      customer_phone: order?.customer_phone,
+      total: order?.total,
+      status: order?.status,
+    });
 
     revalidatePath("/admin/pedidos");
     revalidatePath("/admin");
@@ -655,6 +685,8 @@ export async function createManualOrderAction(
       address: input.address?.trim(),
       total,
     });
+
+    await sendNewOrderEmails(createdOrder);
 
     revalidatePath("/admin/pedidos");
     revalidatePath("/admin");

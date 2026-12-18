@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { InventoryMovement } from "@/types";
 import { getAllAdminProducts } from "./products";
+import { sendLowStockAlertEmail } from "@/lib/email";
 
 // Fallback in-memory movements store
 const globalForMovements = global as unknown as { adminMovements: InventoryMovement[] };
@@ -126,6 +127,16 @@ export async function updateProductStockAction(
       reason: reason || `Ajuste de inventario de ${currentStock} a ${newStock}`,
       created_at: new Date().toISOString(),
     });
+
+    // Avisar por correo solo al cruzar el umbral de stock bajo (<= 3) o agotarse (= 0)
+    if ((currentStock > 3 && newStock <= 3) || (currentStock > 0 && newStock === 0)) {
+      await sendLowStockAlertEmail({
+        productName: product.name,
+        previousStock: currentStock,
+        newStock,
+        reason: reason || `Ajuste de inventario de ${currentStock} a ${newStock}`,
+      });
+    }
 
     revalidatePath("/admin/inventario");
     revalidatePath("/admin/productos");

@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { sendAccountDeletedAdminEmail } from "@/lib/email";
 import { revalidatePath } from "next/cache";
 
 export interface CustomerProfileData {
@@ -367,6 +368,7 @@ export async function deleteCustomerAccountAction(): Promise<{
   }
 
   await supabase.auth.signOut();
+  await sendAccountDeletedAdminEmail({ email: user.email, userId: user.id });
   revalidatePath("/mi-cuenta");
   revalidatePath("/checkout");
 
