@@ -7,6 +7,8 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
 import android.os.Build
 import android.webkit.CookieManager
 import androidx.core.app.NotificationCompat
@@ -38,6 +40,8 @@ class AlyshopMessagingService : FirebaseMessagingService() {
             ?: remoteMessage.data["body"]
             ?: "¡Tenemos nuevas promociones para ti en alyshop!"
         val targetUrl = remoteMessage.data["url"] ?: "/"
+        val imageUrl = remoteMessage.notification?.imageUrl?.toString()?.takeIf { it.isNotBlank() }
+            ?: remoteMessage.data["image"]?.takeIf { it.isNotBlank() }
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -59,7 +63,9 @@ class AlyshopMessagingService : FirebaseMessagingService() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val notification = NotificationCompat.Builder(
+        val bitmap = downloadNotificationBitmap(imageUrl)
+
+        val builder = NotificationCompat.Builder(
             this,
             getString(R.string.notification_channel_id)
         )
@@ -67,14 +73,46 @@ class AlyshopMessagingService : FirebaseMessagingService() {
             .setColor(ContextCompat.getColor(this, R.color.alyshop_pink))
             .setContentTitle(title)
             .setContentText(body)
-            .setStyle(NotificationCompat.BigTextStyle().bigText(body))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(pendingIntent)
-            .build()
+
+        if (bitmap != null) {
+            builder
+                .setLargeIcon(bitmap)
+                .setStyle(
+                    NotificationCompat.BigPictureStyle()
+                        .bigPicture(bitmap)
+                        .bigLargeIcon(null as Bitmap?)
+                        .setSummaryText(body)
+                )
+        } else {
+            builder.setStyle(NotificationCompat.BigTextStyle().bigText(body))
+        }
+
+        val notification = builder.build()
 
         NotificationManagerCompat.from(this)
             .notify(System.currentTimeMillis().toInt(), notification)
+    }
+
+    private fun downloadNotificationBitmap(rawUrl: String?): Bitmap? {
+        if (rawUrl.isNullOrBlank() || !rawUrl.startsWith("https://")) return null
+        return try {
+            val conn = (URL(rawUrl).openConnection() as HttpURLConnection).apply {
+                connectTimeout = 4500
+                readTimeout = 4500
+                instanceFollowRedirects = true
+            }
+            conn.connect()
+            if (conn.responseCode in 200..299) {
+                conn.inputStream.use { stream -> BitmapFactory.decodeStream(stream) }
+            } else {
+                null
+            }
+        } catch (_: Exception) {
+            null
+        }
     }
 
     companion object {

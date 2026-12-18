@@ -300,431 +300,429 @@ export function CheckoutView() {
           </div>
         </div>
       ) : (
-      <form onSubmit={handleSubmit(onSubmit)}>
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Form Column (lg: 7 cols) */}
-          <div className="lg:col-span-7 bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-8 space-y-6">
-            {/* Sesión Google verificada */}
-            <div className="p-3.5 rounded-2xl bg-[#FAF5FB] border border-[#E4D5E8] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
-              <div className="flex items-center gap-2 min-w-0">
-                <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
-                <div className="min-w-0">
-                  <p className="text-[11px] font-bold text-[#6D4BB8]">Cuenta Google verificada</p>
-                  <p className="text-xs text-[#2E2A3B] truncate">{accountState.profile?.email}</p>
-                </div>
-              </div>
-              <div className="flex items-center gap-3 shrink-0">
-                <Link
-                  href="/mi-cuenta"
-                  className="text-[11px] font-semibold text-[#6D4BB8] hover:underline"
-                >
-                  Mi perfil
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleSwitchAccount}
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A7590] hover:text-red-600 cursor-pointer"
-                >
-                  <LogOut className="w-3 h-3" />
-                  <span>Cambiar</span>
-                </button>
-              </div>
-            </div>
-
-            <div>
-              <h1 className="text-xl sm:text-2xl font-extrabold text-[#2E2A3B] tracking-tight">
-                Finalizar Compra
-              </h1>
-              <p className="text-xs sm:text-sm text-[#7A7590] mt-1">
-                Verifica o actualiza tus datos personales y dirección de entrega. Se guardarán automáticamente en tu perfil para próximas compras.
-              </p>
-            </div>
-
-            {/* Personal Data */}
-            <div className="space-y-4">
-              <div className="flex items-center justify-between pb-1 border-b border-[#F0E8F2]">
-                <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-2">
-                  <User className="w-4 h-4" />
-                  <span>1. Datos del Cliente</span>
-                </h2>
-                <span className="text-[11px] text-[#F472A8] font-bold">* Todos los campos son obligatorios</span>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* 1. Nombre y apellido */}
-                <div className="space-y-1">
-                  <label htmlFor="customer_name" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
-                    <User className="w-3.5 h-3.5 text-[#6D4BB8]" />
-                    <span>Nombre y apellido completo *</span>
-                  </label>
-                  <input
-                    id="customer_name"
-                    type="text"
-                    {...register("customer_name")}
-                    placeholder="Ej: Carolina Gómez"
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
-                  />
-                  {errors.customer_name && (
-                    <p className="text-[11px] text-red-500 font-medium">
-                      {errors.customer_name.message}
-                    </p>
-                  )}
-                </div>
-
-                {/* 2. Celular */}
-                <div className="space-y-1">
-                  <label htmlFor="customer_phone" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
-                    <Phone className="w-3.5 h-3.5 text-[#25D366]" />
-                    <span>Celular (WhatsApp de contacto) *</span>
-                  </label>
-                  <div className="relative flex items-center">
-                    <span className="absolute left-3 text-xs text-[#7A7590] font-semibold">
-                      +57
-                    </span>
-                    <input
-                      id="customer_phone"
-                      type="tel"
-                      maxLength={10}
-                      {...register("customer_phone")}
-                      placeholder="3001234567"
-                      className="w-full text-xs sm:text-sm pl-11 pr-3 py-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
-                    />
+        <form onSubmit={handleSubmit(onSubmit)}>
+          <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
+            {/* Form Column (lg: 7 cols) */}
+            <div className="lg:col-span-7 bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-5 sm:p-8 space-y-6">
+              {/* Sesión Google verificada */}
+              <div className="p-3.5 rounded-2xl bg-[#FAF5FB] border border-[#E4D5E8] flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
+                <div className="flex items-center gap-2 min-w-0">
+                  <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
+                  <div className="min-w-0">
+                    <p className="text-[11px] font-bold text-[#6D4BB8]">Cuenta Google verificada</p>
+                    <p className="text-xs text-[#2E2A3B] truncate">{accountState.profile?.email}</p>
                   </div>
-                  {errors.customer_phone && (
-                    <p className="text-[11px] text-red-500 font-medium">
-                      {errors.customer_phone.message}
-                    </p>
-                  )}
                 </div>
-
-                {/* 3. Cédula (Abajo de Nombre y Celular) */}
-                <div className="space-y-1">
-                  <label htmlFor="customer_id_number" className="text-xs font-semibold text-[#2E2A3B] flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <CreditCard className="w-3.5 h-3.5 text-[#6D4BB8]" />
-                      <span>Cédula / Documento de identidad *</span>
-                    </span>
-                    <span className="text-[10px] text-[#7A7590] font-normal">Identificación</span>
-                  </label>
-                  <input
-                    id="customer_id_number"
-                    type="text"
-                    {...register("customer_id_number")}
-                    placeholder="Ej: 1020789456"
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
-                  />
-                  {errors.customer_id_number && (
-                    <p className="text-[11px] text-red-500 font-medium">
-                      {errors.customer_id_number.message}
-                    </p>
-                  )}
-                </div>
-
-                {/* 4. Correo Electrónico (Vinculado a Google) */}
-                <div className="space-y-1">
-                  <label htmlFor="customer_email" className="text-xs font-semibold text-[#2E2A3B] flex items-center justify-between">
-                    <span className="flex items-center gap-1.5">
-                      <Mail className="w-3.5 h-3.5 text-[#6D4BB8]" />
-                      <span>Correo de tu cuenta Google *</span>
-                    </span>
-                    <span className="text-[10px] text-emerald-600 font-semibold">Verificado</span>
-                  </label>
-                  <input
-                    id="customer_email"
-                    type="email"
-                    readOnly
-                    {...register("customer_email")}
-                    placeholder="tuemail@gmail.com"
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#F4EFF7] border border-[#F0E8F2] text-[#7A7590] cursor-not-allowed focus:outline-none"
-                  />
-                  {errors.customer_email && (
-                    <p className="text-[11px] text-red-500 font-medium">
-                      {errors.customer_email.message}
-                    </p>
-                  )}
-                </div>
-              </div>
-            </div>
-
-            {/* Delivery Method */}
-            <div className="space-y-3 pt-4 border-t border-[#F0E8F2]">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-2">
-                <Truck className="w-4 h-4" />
-                <span>2. Método de entrega</span>
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                <label
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer flex items-center gap-3 transition-all ${
-                    selectedDelivery === "envio"
-                      ? "border-[#F472A8] bg-[#FCE4EF]/30"
-                      : "border-[#F0E8F2] bg-[#FAF5FB] hover:border-[#D6C2E2]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    value="envio"
-                    {...register("delivery_method")}
-                    className="accent-[#F472A8] w-4 h-4"
-                  />
-                  <div>
-                    <p className="text-xs font-bold text-[#2E2A3B]">Envío a domicilio</p>
-                    <p className="text-[11px] text-[#7A7590]">Directo a tu casa u oficina</p>
-                  </div>
-                </label>
-
-                <label
-                  className={`p-3.5 rounded-2xl border-2 cursor-pointer flex items-center gap-3 transition-all ${
-                    selectedDelivery === "recoger"
-                      ? "border-[#F472A8] bg-[#FCE4EF]/30"
-                      : "border-[#F0E8F2] bg-[#FAF5FB] hover:border-[#D6C2E2]"
-                  }`}
-                >
-                  <input
-                    type="radio"
-                    value="recoger"
-                    {...register("delivery_method")}
-                    className="accent-[#F472A8] w-4 h-4"
-                  />
-                  <div>
-                    <p className="text-xs font-bold text-[#2E2A3B]">Recoger personalmente</p>
-                    <p className="text-[11px] text-[#7A7590]">En punto de entrega (Bogotá)</p>
-                  </div>
-                </label>
-              </div>
-            </div>
-
-            {/* Address Details */}
-            <div className="space-y-4 pt-4 border-t border-[#F0E8F2]">
-              <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-2">
-                <MapPin className="w-4 h-4" />
-                <span>3. Dirección de entrega</span>
-              </h2>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-                {/* Ciudad */}
-                <div className="space-y-1">
-                  <label htmlFor="city" className="text-xs font-semibold text-[#2E2A3B]">
-                    Ciudad / Municipio *
-                  </label>
-                  <input
-                    id="city"
-                    type="text"
-                    {...register("city")}
-                    placeholder="Ej: Bogotá, Medellín, Cali..."
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
-                  />
-                  {errors.city && (
-                    <p className="text-[11px] text-red-500 font-medium">{errors.city.message}</p>
-                  )}
-                </div>
-
-                {/* Barrio */}
-                <div className="space-y-1">
-                  <label htmlFor="neighborhood" className="text-xs font-semibold text-[#2E2A3B]">
-                    Barrio *
-                  </label>
-                  <input
-                    id="neighborhood"
-                    type="text"
-                    {...register("neighborhood")}
-                    placeholder="Ej: San Fernando, El Poblado..."
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
-                  />
-                  {errors.neighborhood && (
-                    <p className="text-[11px] text-red-500 font-medium">
-                      {errors.neighborhood.message}
-                    </p>
-                  )}
-                </div>
-
-                {/* Dirección */}
-                <div className="sm:col-span-2 space-y-1">
-                  <label htmlFor="address" className="text-xs font-semibold text-[#2E2A3B]">
-                    Dirección exacta (calle, carrera, número) *
-                  </label>
-                  <input
-                    id="address"
-                    type="text"
-                    {...register("address")}
-                    placeholder="Ej: Calle 10 # 5-20"
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
-                  />
-                  {errors.address && (
-                    <p className="text-[11px] text-red-500 font-medium">
-                      {errors.address.message}
-                    </p>
-                  )}
-                </div>
-
-                {/* Indicaciones adicionales */}
-                <div className="sm:col-span-2 space-y-1">
-                  <label htmlFor="indications" className="text-xs font-semibold text-[#2E2A3B]">
-                    Indicaciones adicionales (Apto, torre, conjunto, color de fachada - opcional)
-                  </label>
-                  <input
-                    id="indications"
-                    type="text"
-                    {...register("indications")}
-                    placeholder="Ej: Apto 302 Torre B, conjunto Alameda"
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
-                  />
-                </div>
-
-                {/* Notas */}
-                <div className="sm:col-span-2 space-y-1">
-                  <label htmlFor="notes" className="text-xs font-semibold text-[#2E2A3B]">
-                    Notas o comentarios para la tienda (opcional)
-                  </label>
-                  <textarea
-                    id="notes"
-                    rows={2}
-                    {...register("notes")}
-                    placeholder="Horario preferido de entrega o detalles adicionales..."
-                    className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
-                  />
-                </div>
-              </div>
-            </div>
-          </div>
-
-          {/* Summary Column (lg: 5 cols) */}
-          <div className="lg:col-span-5 space-y-5 sticky top-22">
-            <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-6 space-y-5">
-              <h2 className="text-sm font-bold uppercase tracking-wider text-[#2E2A3B] pb-3 border-b border-[#FAF5FC]">
-                Resumen del pedido ({cartItems.length} {cartItems.length === 1 ? "ítem" : "ítems"})
-              </h2>
-
-              {/* Items List Snapshot */}
-              <div className="max-h-60 overflow-y-auto space-y-3 pr-1 divide-y divide-[#FAF5FC]">
-                {cartItems.map((item) => (
-                  <div key={item.product.id} className="pt-2 first:pt-0 flex items-center gap-3">
-                    <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#FAF5FB] border border-[#F0E8F2] shrink-0">
-                      <Image
-                        src={item.product.images[0]?.url || "/placeholder.png"}
-                        alt={item.product.name}
-                        fill
-                        className="object-cover"
-                      />
-                    </div>
-                    <div className="flex-1 min-w-0">
-                      <p className="text-xs font-bold text-[#2E2A3B] truncate">{item.product.name}</p>
-                      <p className="text-[11px] text-[#7A7590]">
-                        Cantidad: {item.quantity} x {formatCOP(item.product.price)}
-                      </p>
-                    </div>
-                    <span className="text-xs font-bold text-[#6D4BB8] shrink-0">
-                      {formatCOP(item.product.price * item.quantity)}
-                    </span>
-                  </div>
-                ))}
-              </div>
-
-              {/* Free shipping & coupon */}
-              <FreeShippingBar
-                amount={finalSubtotal}
-                freeByCoupon={hasFreeShippingByCoupon}
-              />
-              <CouponBox
-                onWalletCredited={(newBalance) => {
-                  setWalletBalance(newBalance);
-                  setUseWallet(true);
-                }}
-              />
-
-              {walletBalance > 0 && (
-                <label className="p-3 rounded-2xl bg-[#FAF5FB] border border-[#E0D4F0] flex items-center justify-between gap-3 cursor-pointer">
-                  <div className="flex items-center gap-2.5 min-w-0">
-                    <Wallet className="w-4 h-4 text-[#6D4BB8] shrink-0" />
-                    <div className="min-w-0">
-                      <span className="text-xs font-extrabold text-[#2E2A3B] block">
-                        Usar Monedero Virtual
-                      </span>
-                      <span className="text-[11px] text-[#6D4BB8] font-bold">
-                        Saldo disponible: {formatCOP(walletBalance)}
-                      </span>
-                    </div>
-                  </div>
-                  <input
-                    type="checkbox"
-                    checked={useWallet}
-                    onChange={(e) => setUseWallet(e.target.checked)}
-                    className="w-4 h-4 accent-[#6D4BB8] shrink-0"
-                  />
-                </label>
-              )}
-
-              {/* Totals */}
-              <div className="space-y-2 pt-3 border-t border-[#F0E8F2] text-xs sm:text-sm">
-                <div className="flex items-center justify-between text-[#7A7590]">
-                  <span>Subtotal:</span>
-                  <span className="font-semibold text-[#2E2A3B]">{formatCOP(subtotal)}</span>
-                </div>
-                {discountAmount > 0 && appliedCoupon && (
-                  <div className="flex items-center justify-between text-[#059669] font-semibold">
-                    <span>Cupón ({appliedCoupon.code}):</span>
-                    <span>-{formatCOP(discountAmount)}</span>
-                  </div>
-                )}
-                {walletApplied > 0 && (
-                  <div className="flex items-center justify-between text-[#6D4BB8] font-semibold">
-                    <span>Monedero virtual:</span>
-                    <span>-{formatCOP(walletApplied)}</span>
-                  </div>
-                )}
-                <div className="flex items-center justify-between text-[#7A7590]">
-                  <span>Envío:</span>
-                  <span className="font-semibold text-[#28795A]">
-                    {selectedDelivery === "recoger"
-                      ? "Gratis (Recoger)"
-                      : hasFreeShippingByCoupon
-                      ? "GRATIS por cupón 🎉"
-                      : hasFreeShipping
-                      ? "GRATIS (Compra ≥ $90.000) 🎉"
-                      : "Por confirmar"}
-                  </span>
-                </div>
-                <div className="pt-2 border-t border-[#F0E8F2] flex items-center justify-between">
-                  <span className="text-sm font-bold text-[#2E2A3B]">TOTAL:</span>
-                  <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(payableTotal)}</span>
+                <div className="flex items-center gap-3 shrink-0">
+                  <Link
+                    href="/mi-cuenta"
+                    className="text-[11px] font-semibold text-[#6D4BB8] hover:underline"
+                  >
+                    Mi perfil
+                  </Link>
+                  <button
+                    type="button"
+                    onClick={handleSwitchAccount}
+                    className="inline-flex items-center gap-1 text-[11px] font-semibold text-[#7A7590] hover:text-red-600 cursor-pointer"
+                  >
+                    <LogOut className="w-3 h-3" />
+                    <span>Cambiar</span>
+                  </button>
                 </div>
               </div>
 
-              {/* WhatsApp explanation */}
-              <div className="p-3 bg-[#25D366]/10 rounded-2xl border border-[#25D366]/20 flex items-start gap-2.5">
-                <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
-                <p className="text-[11px] text-[#2E2A3B] leading-relaxed">
-                  Al pulsar el botón, tu pedido se guardará en nuestro sistema y se abrirá WhatsApp con el resumen listo para enviar al <strong>+57 321 305 2913</strong>.
+              <div>
+                <h1 className="text-xl sm:text-2xl font-extrabold text-[#2E2A3B] tracking-tight">
+                  Finalizar Compra
+                </h1>
+                <p className="text-xs sm:text-sm text-[#7A7590] mt-1">
+                  Verifica o actualiza tus datos personales y dirección de entrega. Se guardarán automáticamente en tu perfil para próximas compras.
                 </p>
               </div>
 
-              {/* Submit Button */}
-              <button
-                type="submit"
-                disabled={isSubmitting}
-                className="w-full py-4 px-6 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-95 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer"
-              >
-                {isSubmitting ? (
-                  <>
-                    <Loader2 className="w-5 h-5 animate-spin" />
-                    <span>Guardando pedido...</span>
-                  </>
-                ) : (
-                  <>
-                    <WhatsAppIcon className="w-5 h-5 text-white shrink-0" />
-                    <span>Enviar pedido por WhatsApp</span>
-                  </>
-                )}
-              </button>
+              {/* Personal Data */}
+              <div className="space-y-4">
+                <div className="flex items-center justify-between pb-1 border-b border-[#F0E8F2]">
+                  <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-2">
+                    <User className="w-4 h-4" />
+                    <span>1. Datos del Cliente</span>
+                  </h2>
+                  <span className="text-[11px] text-[#F472A8] font-bold">* Todos los campos son obligatorios</span>
+                </div>
 
-              <div className="flex items-center justify-center gap-2 text-[11px] text-[#7A7590] text-center">
-                <ShieldCheck className="w-3.5 h-3.5 text-[#6D4BB8]" />
-                <span>Tus datos se usan únicamente para gestionar tu entrega</span>
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* 1. Nombre y apellido */}
+                  <div className="space-y-1">
+                    <label htmlFor="customer_name" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+                      <User className="w-3.5 h-3.5 text-[#6D4BB8]" />
+                      <span>Nombre y apellido completo *</span>
+                    </label>
+                    <input
+                      id="customer_name"
+                      type="text"
+                      {...register("customer_name")}
+                      placeholder="Ej: Carolina Gómez"
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
+                    />
+                    {errors.customer_name && (
+                      <p className="text-[11px] text-red-500 font-medium">
+                        {errors.customer_name.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 2. Celular */}
+                  <div className="space-y-1">
+                    <label htmlFor="customer_phone" className="text-xs font-semibold text-[#2E2A3B] flex items-center gap-1.5">
+                      <Phone className="w-3.5 h-3.5 text-[#25D366]" />
+                      <span>Celular (WhatsApp de contacto) *</span>
+                    </label>
+                    <div className="relative flex items-center">
+                      <span className="absolute left-3 text-xs text-[#7A7590] font-semibold">
+                        +57
+                      </span>
+                      <input
+                        id="customer_phone"
+                        type="tel"
+                        maxLength={10}
+                        {...register("customer_phone")}
+                        placeholder="3001234567"
+                        className="w-full text-xs sm:text-sm pl-11 pr-3 py-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
+                      />
+                    </div>
+                    {errors.customer_phone && (
+                      <p className="text-[11px] text-red-500 font-medium">
+                        {errors.customer_phone.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 3. Cédula (Abajo de Nombre y Celular) */}
+                  <div className="space-y-1">
+                    <label htmlFor="customer_id_number" className="text-xs font-semibold text-[#2E2A3B] flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <CreditCard className="w-3.5 h-3.5 text-[#6D4BB8]" />
+                        <span>Cédula / Documento de identidad *</span>
+                      </span>
+                      <span className="text-[10px] text-[#7A7590] font-normal">Identificación</span>
+                    </label>
+                    <input
+                      id="customer_id_number"
+                      type="text"
+                      {...register("customer_id_number")}
+                      placeholder="Ej: 1020789456"
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8] focus:ring-2 focus:ring-[#FCE4EF]"
+                    />
+                    {errors.customer_id_number && (
+                      <p className="text-[11px] text-red-500 font-medium">
+                        {errors.customer_id_number.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* 4. Correo Electrónico (Vinculado a Google) */}
+                  <div className="space-y-1">
+                    <label htmlFor="customer_email" className="text-xs font-semibold text-[#2E2A3B] flex items-center justify-between">
+                      <span className="flex items-center gap-1.5">
+                        <Mail className="w-3.5 h-3.5 text-[#6D4BB8]" />
+                        <span>Correo de tu cuenta Google *</span>
+                      </span>
+                      <span className="text-[10px] text-emerald-600 font-semibold">Verificado</span>
+                    </label>
+                    <input
+                      id="customer_email"
+                      type="email"
+                      readOnly
+                      {...register("customer_email")}
+                      placeholder="tuemail@gmail.com"
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#F4EFF7] border border-[#F0E8F2] text-[#7A7590] cursor-not-allowed focus:outline-none"
+                    />
+                    {errors.customer_email && (
+                      <p className="text-[11px] text-red-500 font-medium">
+                        {errors.customer_email.message}
+                      </p>
+                    )}
+                  </div>
+                </div>
+              </div>
+
+              {/* Delivery Method */}
+              <div className="space-y-3 pt-4 border-t border-[#F0E8F2]">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-2">
+                  <Truck className="w-4 h-4" />
+                  <span>2. Método de entrega</span>
+                </h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <label
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer flex items-center gap-3 transition-all ${selectedDelivery === "envio"
+                        ? "border-[#F472A8] bg-[#FCE4EF]/30"
+                        : "border-[#F0E8F2] bg-[#FAF5FB] hover:border-[#D6C2E2]"
+                      }`}
+                  >
+                    <input
+                      type="radio"
+                      value="envio"
+                      {...register("delivery_method")}
+                      className="accent-[#F472A8] w-4 h-4"
+                    />
+                    <div>
+                      <p className="text-xs font-bold text-[#2E2A3B]">Envío a domicilio</p>
+                      <p className="text-[11px] text-[#7A7590]">Directo a tu casa u oficina</p>
+                    </div>
+                  </label>
+
+                  <label
+                    className={`p-3.5 rounded-2xl border-2 cursor-pointer flex items-center gap-3 transition-all ${selectedDelivery === "recoger"
+                        ? "border-[#F472A8] bg-[#FCE4EF]/30"
+                        : "border-[#F0E8F2] bg-[#FAF5FB] hover:border-[#D6C2E2]"
+                      }`}
+                  >
+                    <input
+                      type="radio"
+                      value="recoger"
+                      {...register("delivery_method")}
+                      className="accent-[#F472A8] w-4 h-4"
+                    />
+                    <div>
+                      <p className="text-xs font-bold text-[#2E2A3B]">Recoger personalmente</p>
+                      <p className="text-[11px] text-[#7A7590]">En punto de entrega (Bogotá)</p>
+                    </div>
+                  </label>
+                </div>
+              </div>
+
+              {/* Address Details */}
+              <div className="space-y-4 pt-4 border-t border-[#F0E8F2]">
+                <h2 className="text-xs font-bold uppercase tracking-wider text-[#6D4BB8] flex items-center gap-2">
+                  <MapPin className="w-4 h-4" />
+                  <span>3. Dirección de entrega</span>
+                </h2>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                  {/* Ciudad */}
+                  <div className="space-y-1">
+                    <label htmlFor="city" className="text-xs font-semibold text-[#2E2A3B]">
+                      Ciudad / Municipio *
+                    </label>
+                    <input
+                      id="city"
+                      type="text"
+                      {...register("city")}
+                      placeholder="Ej: Bogotá, Medellín, Cali..."
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+                    />
+                    {errors.city && (
+                      <p className="text-[11px] text-red-500 font-medium">{errors.city.message}</p>
+                    )}
+                  </div>
+
+                  {/* Barrio */}
+                  <div className="space-y-1">
+                    <label htmlFor="neighborhood" className="text-xs font-semibold text-[#2E2A3B]">
+                      Barrio *
+                    </label>
+                    <input
+                      id="neighborhood"
+                      type="text"
+                      {...register("neighborhood")}
+                      placeholder="Ej: San Fernando, El Poblado..."
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+                    />
+                    {errors.neighborhood && (
+                      <p className="text-[11px] text-red-500 font-medium">
+                        {errors.neighborhood.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Dirección */}
+                  <div className="sm:col-span-2 space-y-1">
+                    <label htmlFor="address" className="text-xs font-semibold text-[#2E2A3B]">
+                      Dirección exacta (calle, carrera, número) *
+                    </label>
+                    <input
+                      id="address"
+                      type="text"
+                      {...register("address")}
+                      placeholder="Ej: Calle 10 # 5-20"
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+                    />
+                    {errors.address && (
+                      <p className="text-[11px] text-red-500 font-medium">
+                        {errors.address.message}
+                      </p>
+                    )}
+                  </div>
+
+                  {/* Indicaciones adicionales */}
+                  <div className="sm:col-span-2 space-y-1">
+                    <label htmlFor="indications" className="text-xs font-semibold text-[#2E2A3B]">
+                      Indicaciones adicionales (Apto, torre, conjunto, color de fachada - opcional)
+                    </label>
+                    <input
+                      id="indications"
+                      type="text"
+                      {...register("indications")}
+                      placeholder="Ej: Apto 302 Torre B, conjunto Alameda"
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+                    />
+                  </div>
+
+                  {/* Notas */}
+                  <div className="sm:col-span-2 space-y-1">
+                    <label htmlFor="notes" className="text-xs font-semibold text-[#2E2A3B]">
+                      Notas o comentarios para la tienda (opcional)
+                    </label>
+                    <textarea
+                      id="notes"
+                      rows={2}
+                      {...register("notes")}
+                      placeholder="Horario preferido de entrega o detalles adicionales..."
+                      className="w-full text-xs sm:text-sm p-3 rounded-xl bg-[#FAF5FB] border border-[#F0E8F2] focus:outline-none focus:border-[#F472A8]"
+                    />
+                  </div>
+                </div>
+              </div>
+            </div>
+
+            {/* Summary Column (lg: 5 cols) */}
+            <div className="lg:col-span-5 space-y-5 sticky top-22">
+              <div className="bg-white rounded-3xl border border-[#F0E8F2] shadow-xs p-6 space-y-5">
+                <h2 className="text-sm font-bold uppercase tracking-wider text-[#2E2A3B] pb-3 border-b border-[#FAF5FC]">
+                  Resumen del pedido ({cartItems.length} {cartItems.length === 1 ? "ítem" : "ítems"})
+                </h2>
+
+                {/* Items List Snapshot */}
+                <div className="max-h-60 overflow-y-auto space-y-3 pr-1 divide-y divide-[#FAF5FC]">
+                  {cartItems.map((item) => (
+                    <div key={item.product.id} className="pt-2 first:pt-0 flex items-center gap-3">
+                      <div className="relative w-12 h-12 rounded-xl overflow-hidden bg-[#FAF5FB] border border-[#F0E8F2] shrink-0">
+                        <Image
+                          src={item.product.images[0]?.url || "/placeholder.png"}
+                          alt={item.product.name}
+                          fill
+                          className="object-cover"
+                        />
+                      </div>
+                      <div className="flex-1 min-w-0">
+                        <p className="text-xs font-bold text-[#2E2A3B] truncate">{item.product.name}</p>
+                        <p className="text-[11px] text-[#7A7590]">
+                          Cantidad: {item.quantity} x {formatCOP(item.product.price)}
+                        </p>
+                      </div>
+                      <span className="text-xs font-bold text-[#6D4BB8] shrink-0">
+                        {formatCOP(item.product.price * item.quantity)}
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                {/* Free shipping & coupon */}
+                <FreeShippingBar
+                  amount={finalSubtotal}
+                  freeByCoupon={hasFreeShippingByCoupon}
+                />
+                <CouponBox
+                  onWalletCredited={(newBalance) => {
+                    setWalletBalance(newBalance);
+                    setUseWallet(true);
+                  }}
+                />
+
+                {walletBalance > 0 && (
+                  <label className="p-3 rounded-2xl bg-[#FAF5FB] border border-[#E0D4F0] flex items-center justify-between gap-3 cursor-pointer">
+                    <div className="flex items-center gap-2.5 min-w-0">
+                      <Wallet className="w-4 h-4 text-[#6D4BB8] shrink-0" />
+                      <div className="min-w-0">
+                        <span className="text-xs font-extrabold text-[#2E2A3B] block">
+                          Usar Monedero Virtual
+                        </span>
+                        <span className="text-[11px] text-[#6D4BB8] font-bold">
+                          Saldo disponible: {formatCOP(walletBalance)}
+                        </span>
+                      </div>
+                    </div>
+                    <input
+                      type="checkbox"
+                      checked={useWallet}
+                      onChange={(e) => setUseWallet(e.target.checked)}
+                      className="w-4 h-4 accent-[#6D4BB8] shrink-0"
+                    />
+                  </label>
+                )}
+
+                {/* Totals */}
+                <div className="space-y-2 pt-3 border-t border-[#F0E8F2] text-xs sm:text-sm">
+                  <div className="flex items-center justify-between text-[#7A7590]">
+                    <span>Subtotal:</span>
+                    <span className="font-semibold text-[#2E2A3B]">{formatCOP(subtotal)}</span>
+                  </div>
+                  {discountAmount > 0 && appliedCoupon && (
+                    <div className="flex items-center justify-between text-[#059669] font-semibold">
+                      <span>Cupón ({appliedCoupon.code}):</span>
+                      <span>-{formatCOP(discountAmount)}</span>
+                    </div>
+                  )}
+                  {walletApplied > 0 && (
+                    <div className="flex items-center justify-between text-[#6D4BB8] font-semibold">
+                      <span>Monedero virtual:</span>
+                      <span>-{formatCOP(walletApplied)}</span>
+                    </div>
+                  )}
+                  <div className="flex items-center justify-between text-[#7A7590]">
+                    <span>Envío:</span>
+                    <span className="font-semibold text-[#28795A]">
+                      {selectedDelivery === "recoger"
+                        ? "Gratis (Recoger)"
+                        : hasFreeShippingByCoupon
+                          ? "GRATIS por cupón 🎉"
+                          : hasFreeShipping
+                            ? "GRATIS 🎉"
+                            : "Por confirmar"}
+                    </span>
+                  </div>
+                  <div className="pt-2 border-t border-[#F0E8F2] flex items-center justify-between">
+                    <span className="text-sm font-bold text-[#2E2A3B]">TOTAL:</span>
+                    <span className="text-xl font-extrabold text-[#6D4BB8]">{formatCOP(payableTotal)}</span>
+                  </div>
+                </div>
+
+                {/* WhatsApp explanation */}
+                <div className="p-3 bg-[#25D366]/10 rounded-2xl border border-[#25D366]/20 flex items-start gap-2.5">
+                  <WhatsAppIcon className="w-5 h-5 text-[#25D366] shrink-0 mt-0.5" />
+                  <p className="text-[11px] text-[#2E2A3B] leading-relaxed">
+                    Al pulsar el botón, tu pedido se guardará en nuestro sistema y se abrirá WhatsApp con el resumen listo para enviar al <strong>+57 321 305 2913</strong>.
+                  </p>
+                </div>
+
+                {/* Submit Button */}
+                <button
+                  type="submit"
+                  disabled={isSubmitting}
+                  className="w-full py-4 px-6 rounded-2xl bg-[#25D366] hover:bg-[#20ba5a] text-white font-bold text-sm sm:text-base flex items-center justify-center gap-2.5 transition-all shadow-md active:scale-95 disabled:opacity-75 disabled:cursor-not-allowed cursor-pointer"
+                >
+                  {isSubmitting ? (
+                    <>
+                      <Loader2 className="w-5 h-5 animate-spin" />
+                      <span>Guardando pedido...</span>
+                    </>
+                  ) : (
+                    <>
+                      <WhatsAppIcon className="w-5 h-5 text-white shrink-0" />
+                      <span>Enviar pedido por WhatsApp</span>
+                    </>
+                  )}
+                </button>
+
+                <div className="flex items-center justify-center gap-2 text-[11px] text-[#7A7590] text-center">
+                  <ShieldCheck className="w-3.5 h-3.5 text-[#6D4BB8]" />
+                  <span>Tus datos se usan únicamente para gestionar tu entrega</span>
+                </div>
               </div>
             </div>
           </div>
-        </div>
-      </form>
+        </form>
       )}
     </div>
   );

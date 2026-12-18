@@ -171,6 +171,7 @@ export async function sendFcmNotificationsBatch(
                   channel_id: "alyshop_promos",
                   sound: "default",
                   color: "#FF4785",
+                  ...(payload.imageUrl ? { image: payload.imageUrl } : {}),
                 },
               },
             },
