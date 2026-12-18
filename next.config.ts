@@ -5,13 +5,13 @@ const nextConfig: NextConfig = {
     return [
       {
         source: "/:path*",
-        has: [{ type: "host", value: "www.alyshopoficial.com" }],
+        has: [{ type: "host", value: "alyshopweb.vercel.app" }],
         destination: "https://alyshopoficial.com/:path*",
         permanent: true,
       },
       {
         source: "/:path*",
-        has: [{ type: "host", value: "alyshopweb.vercel.app" }],
+        has: [{ type: "host", value: "alyshopweb-bay.vercel.app" }],
         destination: "https://alyshopoficial.com/:path*",
         permanent: true,
       },

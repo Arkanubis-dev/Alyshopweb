@@ -5,7 +5,7 @@ export const DEFAULT_SITE_URL = "https://alyshopoficial.com";
 function normalizePublicUrl(raw?: string | null): string | null {
   const trimmed = raw?.trim().replace(/\/+$/, "");
   if (!trimmed) return null;
-  if (/localhost|127\.0\.0\.1|alyshopweb\.vercel\.app/i.test(trimmed)) return null;
+  if (/localhost|127\.0\.0\.1|alyshopweb(?:-bay)?\.vercel\.app/i.test(trimmed)) return null;
   return trimmed
     .replace(/^http:\/\/alyshopoficial\.com/i, "https://alyshopoficial.com")
     .replace(/^https?:\/\/www\.alyshopoficial\.com/i, "https://alyshopoficial.com");
@@ -29,7 +29,7 @@ export async function resolveRequestSiteUrl(): Promise<string> {
     const hdrs = await headers();
     const rawHost = hdrs.get("x-forwarded-host") || hdrs.get("host") || "";
     const host = rawHost.split(",")[0]?.trim();
-    if (host && !/localhost|127\.0\.0\.1|alyshopweb\.vercel\.app/i.test(host)) {
+    if (host && !/localhost|127\.0\.0\.1|alyshopweb(?:-bay)?\.vercel\.app/i.test(host)) {
       const normalizedHost = host.replace(/^www\.alyshopoficial\.com$/i, "alyshopoficial.com");
       const proto =
         normalizedHost.toLowerCase() === "alyshopoficial.com"
