@@ -82,6 +82,33 @@ export async function signInWithGoogleForStore(
   return { ok: true };
 }
 
+export async function signInWithPasswordForStore(
+  email: string,
+  password: string
+): Promise<{ ok: boolean; error?: string }> {
+  const supabase = createClient();
+  if (!supabase) {
+    return {
+      ok: false,
+      error: "La conexión con Supabase no está configurada todavía.",
+    };
+  }
+
+  const { error } = await supabase.auth.signInWithPassword({
+    email: email.trim(),
+    password,
+  });
+
+  if (error) {
+    return {
+      ok: false,
+      error: "Correo o contraseña incorrectos.",
+    };
+  }
+
+  return { ok: true };
+}
+
 export async function signOutCustomer(): Promise<void> {
   const supabase = createClient();
   if (supabase) {

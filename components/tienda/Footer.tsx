@@ -125,6 +125,11 @@ export async function Footer({ categories = [] }: FooterProps = {}) {
                 </Link>
               </li>
               <li>
+                <Link href="/terminos" className="hover:text-[#6D4BB8] transition-colors font-medium">
+                  Términos y condiciones
+                </Link>
+              </li>
+              <li>
                 <span className="text-[#2E2A3B] font-medium">¿Cómo funciona?</span>
                 <p className="text-[11px] text-[#7A7590] mt-0.5">
                   Eliges tus productos, completas tus datos y nos envías el pedido por WhatsApp con un solo clic.

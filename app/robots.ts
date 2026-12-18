@@ -16,6 +16,7 @@ export default function robots(): MetadataRoute.Robots {
           "/preguntas-frecuentes",
           "/soporte",
           "/privacidad",
+          "/terminos",
         ],
         disallow: ["/admin/", "/api/", "/pedido/"],
       },

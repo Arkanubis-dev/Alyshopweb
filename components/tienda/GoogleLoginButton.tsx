@@ -1,8 +1,11 @@
 "use client";
 
 import { useState } from "react";
-import { Loader2, AlertCircle } from "lucide-react";
-import { signInWithGoogleForStore } from "@/lib/customer-auth";
+import { Loader2, AlertCircle, Mail, Lock } from "lucide-react";
+import {
+  signInWithGoogleForStore,
+  signInWithPasswordForStore,
+} from "@/lib/customer-auth";
 
 interface GoogleLoginButtonProps {
   nextPath?: string;
@@ -18,6 +21,11 @@ export function GoogleLoginButton({
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
+  const [showEmailLogin, setShowEmailLogin] = useState(false);
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [emailLoading, setEmailLoading] = useState(false);
+
   const handleClick = async () => {
     setIsLoading(true);
     setError(null);
@@ -28,12 +36,31 @@ export function GoogleLoginButton({
     }
   };
 
+  const handlePasswordSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setEmailLoading(true);
+    setError(null);
+
+    const res = await signInWithPasswordForStore(email, password);
+    if (res.ok) {
+      const safeNext =
+        nextPath.startsWith("/") && !nextPath.startsWith("//")
+          ? nextPath
+          : "/checkout";
+      window.location.assign(safeNext);
+      return;
+    }
+
+    setError(res.error || "No se pudo iniciar sesión.");
+    setEmailLoading(false);
+  };
+
   return (
     <div className="space-y-2.5 w-full">
       <button
         type="button"
         onClick={handleClick}
-        disabled={isLoading}
+        disabled={isLoading || emailLoading}
         className={`w-full py-3.5 px-5 rounded-2xl bg-white hover:bg-[#FAF5FB] border-2 border-[#E4D5E8] hover:border-[#F472A8] text-[#2E2A3B] font-bold text-sm flex items-center justify-center gap-3 shadow-xs transition-all active:scale-98 disabled:opacity-70 cursor-pointer ${className}`}
       >
         {isLoading ? (
@@ -65,6 +92,59 @@ export function GoogleLoginButton({
           </>
         )}
       </button>
+
+      <div className="text-center">
+        <button
+          type="button"
+          onClick={() => {
+            setShowEmailLogin((prev) => !prev);
+            setError(null);
+          }}
+          className="text-[11px] font-medium text-[#7A7590] hover:text-[#6D4BB8] underline cursor-pointer"
+        >
+          {showEmailLogin
+            ? "Ocultar acceso con correo"
+            : "¿Acceso con correo de prueba?"}
+        </button>
+      </div>
+
+      {showEmailLogin && (
+        <form
+          onSubmit={handlePasswordSubmit}
+          className="p-3.5 rounded-2xl bg-[#FAF5FB] border border-[#E4D5E8] space-y-2.5 text-left"
+        >
+          <div className="relative">
+            <Mail className="w-3.5 h-3.5 text-[#7A7590] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="email"
+              required
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+              placeholder="Correo de prueba"
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-white border border-[#F0E8F2] focus:outline-none focus:border-[#6D4BB8]"
+            />
+          </div>
+          <div className="relative">
+            <Lock className="w-3.5 h-3.5 text-[#7A7590] absolute left-3 top-1/2 -translate-y-1/2" />
+            <input
+              type="password"
+              required
+              value={password}
+              onChange={(e) => setPassword(e.target.value)}
+              placeholder="Contraseña"
+              className="w-full pl-8 pr-3 py-2 text-xs rounded-xl bg-white border border-[#F0E8F2] focus:outline-none focus:border-[#6D4BB8]"
+            />
+          </div>
+          <button
+            type="submit"
+            disabled={emailLoading}
+            className="w-full py-2 rounded-xl bg-[#31104C] hover:bg-[#46186C] text-white text-xs font-bold flex items-center justify-center gap-1.5 disabled:opacity-70 cursor-pointer"
+          >
+            {emailLoading && <Loader2 className="w-3.5 h-3.5 animate-spin" />}
+            <span>Entrar con correo</span>
+          </button>
+        </form>
+      )}
 
       {error && (
         <div className="p-3 rounded-xl bg-red-50 border border-red-200 text-red-700 text-xs flex items-start gap-2 text-left">
