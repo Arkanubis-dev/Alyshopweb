@@ -54,7 +54,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
               </div>
 
               <div className="space-y-1">
-                <h1 className="leading-tight">
+                <h2 className="leading-tight">
                   <span className="block font-script text-2xl sm:text-3xl md:text-4xl text-[#6D4BB8]">
                     {currentSlide.title}
                   </span>
@@ -64,7 +64,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
                       <Heart className="w-6 h-6 sm:w-7 sm:h-7 text-[#F472A8] fill-[#F472A8] inline-block animate-bounce" />
                     </span>
                   )}
-                </h1>
+                </h2>
                 {currentSlide.subtitle && (
                   <p className="text-xs sm:text-sm md:text-base text-[#7A7590] max-w-md font-normal leading-relaxed pt-1">
                     {currentSlide.subtitle}
@@ -109,7 +109,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
             {currentSlide.image_url && (
               <Image
                 src={currentSlide.image_url}
-                alt={currentSlide.title || "Banner promocional alyshop"}
+                alt={currentSlide.title || "Promociones de papelería kawaii, cosméticos, perfumes y regalos en alyshop Colombia"}
                 fill
                 priority
                 unoptimized={currentSlide.image_url?.startsWith("data:")}

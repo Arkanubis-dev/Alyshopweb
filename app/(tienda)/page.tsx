@@ -87,6 +87,10 @@ export default async function HomePage() {
         {/* COLUMNA CENTRAL (La más ancha) */}
         {/* ======================================================== */}
         <main className="flex-1 min-w-0 w-full space-y-6 sm:space-y-8">
+          <h1 className="sr-only">
+            alyshop Colombia: Papelería kawaii, cosméticos, perfumes y regalos personalizados en Bogotá con envíos a todo el país
+          </h1>
+
           {/* a) Banner Hero Carousel */}
           <HeroCarousel slides={bannerSlides} />
 

@@ -129,9 +129,14 @@ export function ProductDetailView({
             <div className="relative aspect-square w-full rounded-2xl bg-[#FAF5FB] border border-[#F0E8F2] overflow-hidden group">
               <Image
                 src={currentImage?.url || "/placeholder.png"}
-                alt={product.name}
+                alt={
+                  product.category_name
+                    ? `${product.name} - ${product.category_name} | alyshop Colombia`
+                    : `${product.name} | alyshop Colombia`
+                }
                 fill
                 priority
+                unoptimized={Boolean(currentImage?.url?.startsWith("data:"))}
                 sizes="(max-width: 1024px) 100vw, 550px"
                 className={`object-cover transition-transform duration-300 group-hover:scale-105 ${
                   isOutOfStock ? "grayscale opacity-75" : ""
@@ -187,8 +192,10 @@ export function ProductDetailView({
                   >
                     <Image
                       src={img.url}
-                      alt={`${product.name} vista ${idx + 1}`}
+                      alt={`${product.name} (${idx + 1}) - alyshop Colombia`}
                       fill
+                      sizes="72px"
+                      unoptimized={Boolean(img.url?.startsWith("data:"))}
                       className="object-cover"
                     />
                   </button>

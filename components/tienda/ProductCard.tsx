@@ -61,8 +61,13 @@ export function ProductCard({ product }: ProductCardProps) {
           <div className="relative w-full h-full">
             <Image
               src={product.images[0]?.url || "/placeholder.png"}
-              alt={product.name}
+              alt={
+                product.category_name
+                  ? `${product.name} - ${product.category_name} en alyshop Colombia`
+                  : `${product.name} - alyshop Colombia`
+              }
               fill
+              unoptimized={Boolean(product.images[0]?.url?.startsWith("data:"))}
               sizes={
                 isAndroidApp
                   ? "(max-width: 640px) 100vw, 50vw"
