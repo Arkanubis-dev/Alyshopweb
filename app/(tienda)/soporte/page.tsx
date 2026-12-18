@@ -4,9 +4,22 @@ import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 import { SupportFormView } from "@/components/tienda/SupportFormView";
 
 export const metadata: Metadata = {
-  title: "Soporte, Quejas y Reclamos (PQRS) | alyshop Colombia",
+  title: "Soporte, Quejas y Reclamos (PQRS)",
   description:
     "Envía solicitudes, consultas sobre pedidos, garantías, quejas o reclamos directamente a alyshop Colombia.",
+  alternates: {
+    canonical: "/soporte",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "alyshop",
+    url: "/soporte",
+    title: "Soporte y Atención al Cliente | alyshop Colombia",
+    description:
+      "Canal oficial de soporte, PQRS, cambios y garantías de alyshop en Colombia.",
+    images: ["/og-image.jpg"],
+  },
 };
 
 export default function SoportePage() {

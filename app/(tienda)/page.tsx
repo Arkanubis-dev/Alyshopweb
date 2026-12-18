@@ -20,8 +20,30 @@ import { PersonalizedRecommendations } from "@/components/tienda/PersonalizedRec
 export const revalidate = 60; // ISR cache revalidation every 60 seconds
 
 export const metadata: Metadata = {
+  title: {
+    absolute: "alyshop | Papelería Kawaii, Cosméticos, Perfumes y Regalos en Colombia",
+  },
+  description:
+    "Compra online papelería kawaii, cosméticos, perfumes, regalos personalizados y artículos únicos en Colombia. Envíos desde Bogotá a todo el país y pedidos fáciles por WhatsApp.",
   alternates: {
     canonical: "/",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    url: "/",
+    siteName: "alyshop",
+    title: "alyshop | Papelería Kawaii, Cosméticos, Perfumes y Regalos en Colombia",
+    description:
+      "Compra online papelería kawaii, cosméticos, perfumes y regalos personalizados en Colombia. Envíos a todo el país por WhatsApp.",
+    images: [
+      {
+        url: "/og-image.jpg",
+        width: 1200,
+        height: 630,
+        alt: "alyshop Colombia - Tienda Online",
+      },
+    ],
   },
 };
 

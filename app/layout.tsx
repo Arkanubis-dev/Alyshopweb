@@ -30,21 +30,21 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(baseUrl),
   title: {
-    default: "alyshop | Variedad de artículos para tu hogar, estilo y bienestar en Colombia",
+    default: "alyshop | Papelería Kawaii, Cosméticos, Perfumes y Regalos en Colombia",
     template: "%s | alyshop Colombia",
   },
   description:
-    "Tienda online con variedad de artículos para el hogar, cocina, ropa, belleza, tecnología, juguetes, papelería y mascotas. Envíos rápidos y seguros a toda Colombia. Pide fácil por WhatsApp sin complicaciones.",
+    "Tienda online en Colombia con papelería kawaii, cosméticos, perfumes, cuidado personal, hogar y regalos personalizados en Bogotá. Envíos rápidos a todo el país y pedidos fáciles por WhatsApp.",
   keywords: [
+    "papelería kawaii colombia",
+    "regalos personalizados bogota",
+    "cosméticos y perfumes colombia",
     "tienda online colombia",
-    "compras por internet bogota",
+    "detalles personalizados colombia",
     "alyshop colombia",
-    "articulos para el hogar bogota",
-    "cocina y comedor colombia",
-    "productos de belleza bogota",
-    "juguetes y papeleria kawaii",
-    "accesorios de tecnologia",
-    "compras seguras whatsapp",
+    "artículos de belleza bogota",
+    "juguetes y papelería bogota",
+    "compras seguras whatsapp colombia",
   ],
   authors: [{ name: "alyshop Colombia", url: baseUrl }],
   creator: "alyshop",
@@ -55,23 +55,23 @@ export const metadata: Metadata = {
     locale: "es_CO",
     url: baseUrl,
     siteName: "alyshop",
-    title: "alyshop | Todo lo que necesitas, en un solo lugar",
+    title: "alyshop | Papelería Kawaii, Cosméticos, Perfumes y Regalos Personalizados",
     description:
-      "Descubre nuestra variedad de artículos de alta calidad para el hogar, cocina, belleza, tecnología y más. Envíos a todo el país y atención personalizada vía WhatsApp.",
+      "Descubre papelería kawaii, cosméticos, perfumes y regalos personalizados en Colombia. Envíos a Bogotá y todo el país con atención directa vía WhatsApp.",
     images: [
       {
         url: "/og-image.jpg",
         width: 1200,
         height: 630,
-        alt: "alyshop - Tienda Online Colombia",
+        alt: "alyshop Colombia - Papelería Kawaii, Cosméticos, Perfumes y Regalos Personalizados",
       },
     ],
   },
   twitter: {
     card: "summary_large_image",
-    title: "alyshop | Variedad de artículos para tu hogar y estilo en Colombia",
+    title: "alyshop | Papelería Kawaii, Cosméticos y Regalos en Colombia",
     description:
-      "Variedad de artículos para el hogar, cocina, ropa, belleza, tecnología y mascotas. Envíos a toda Colombia.",
+      "Papelería kawaii, cosméticos, perfumes y regalos personalizados con envíos a toda Colombia y pedidos por WhatsApp.",
     images: ["/og-image.jpg"],
   },
   robots: {

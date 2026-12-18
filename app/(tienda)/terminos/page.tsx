@@ -11,9 +11,22 @@ import {
 import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
 export const metadata: Metadata = {
-  title: "Términos y Condiciones del Servicio | alyshop Colombia",
+  title: "Términos y Condiciones del Servicio",
   description:
     "Términos y condiciones de uso de la tienda online y aplicación Android alyshop Colombia: compras, envíos gratis desde $90.000, cupones, garantías y soporte.",
+  alternates: {
+    canonical: "/terminos",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "alyshop",
+    url: "/terminos",
+    title: "Términos y Condiciones | alyshop Colombia",
+    description:
+      "Términos y condiciones de compra y envíos en alyshop Colombia.",
+    images: ["/og-image.jpg"],
+  },
 };
 
 const TERMS_SECTIONS = [

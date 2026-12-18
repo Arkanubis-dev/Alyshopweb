@@ -18,17 +18,17 @@ export async function generateMetadata({
 
   const title =
     slug === "todos"
-      ? "Todos los Productos | Catálogo Completo alyshop"
+      ? "Catálogo Completo: Papelería Kawaii, Cosméticos, Perfumes y Regalos"
       : category?.name
-      ? `${category.name} | alyshop Colombia`
-      : "Categoría de Productos | alyshop";
+      ? `${category.name} en Colombia | Comprar Online`
+      : "Categoría de Productos";
 
   const description =
     slug === "todos"
-      ? "Explora todo nuestro catálogo de productos para el hogar, cocina, ropa, tecnología, juguetes y belleza en Colombia."
-      : `Descubre los mejores productos de ${
-          category?.name || "variedad"
-        } en alyshop. Envíos rápidos y seguros a toda Colombia. Pide por WhatsApp.`;
+      ? "Explora todo nuestro catálogo de papelería kawaii, cosméticos, perfumes, regalos personalizados, hogar y tecnología en Colombia. Pide fácil por WhatsApp."
+      : `Compra ${
+          category?.name || "productos seleccionados"
+        } en alyshop Colombia. Envíos rápidos a Bogotá y todo el país, pagos seguros y atención directa por WhatsApp.`;
 
   const canonicalUrl = `${baseUrl}/categoria/${slug}`;
 
@@ -39,22 +39,24 @@ export async function generateMetadata({
       canonical: canonicalUrl,
     },
     openGraph: {
-      title,
+      title: `${title} | alyshop Colombia`,
       description,
       url: canonicalUrl,
+      siteName: "alyshop",
+      locale: "es_CO",
       type: "website",
       images: [
         {
           url: `${baseUrl}/og-image.jpg`,
           width: 1200,
           height: 630,
-          alt: title,
+          alt: `${category?.name || "Catálogo"} - alyshop Colombia`,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title,
+      title: `${title} | alyshop Colombia`,
       description,
       images: [`${baseUrl}/og-image.jpg`],
     },

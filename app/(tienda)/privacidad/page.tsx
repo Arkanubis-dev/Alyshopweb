@@ -12,9 +12,22 @@ import {
 import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
 export const metadata: Metadata = {
-  title: "Política de Privacidad y Eliminación de Datos | alyshop Colombia",
+  title: "Política de Privacidad y Eliminación de Datos",
   description:
     "Conoce cómo alyshop recopila, protege y utiliza tus datos personales en nuestra tienda web y aplicación Android, y cómo solicitar la eliminación de tu cuenta.",
+  alternates: {
+    canonical: "/privacidad",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "alyshop",
+    url: "/privacidad",
+    title: "Política de Privacidad | alyshop Colombia",
+    description:
+      "Política de privacidad y tratamiento de datos de alyshop Colombia.",
+    images: ["/og-image.jpg"],
+  },
 };
 
 const DATA_SECTIONS = [

@@ -27,33 +27,44 @@ export async function generateMetadata({
     };
   }
 
-  const primaryImage = product.images[0]?.url || `${baseUrl}/og-image.jpg`;
+  const primaryImage =
+    product.images[0]?.url && product.images[0].url !== "/placeholder.png"
+      ? product.images[0].url
+      : `${baseUrl}/og-image.jpg`;
   const productUrl = `${baseUrl}/producto/${product.slug}`;
+  const cleanSummary = product.description?.trim()
+    ? product.description.trim().slice(0, 130)
+    : product.category_name
+    ? `Encuentra este artículo de ${product.category_name} disponible para entrega rápida`
+    : "Disponible para envío rápido a Bogotá y toda Colombia";
+  const seoDescription = `${product.name} por ${formatCOP(product.price)}. ${cleanSummary}. Pide fácil por WhatsApp en alyshop Colombia.`;
 
   return {
-    title: `${product.name} | alyshop Colombia`,
-    description: `${product.name} por ${formatCOP(product.price)}. ${product.description.slice(0, 150)}... Pide fácil por WhatsApp en alyshop Colombia.`,
+    title: product.name,
+    description: seoDescription,
     alternates: {
       canonical: productUrl,
     },
     openGraph: {
       type: "website",
+      locale: "es_CO",
+      siteName: "alyshop",
       url: productUrl,
-      title: `${product.name} | alyshop Colombia`,
-      description: `${product.name} por ${formatCOP(product.price)}. Envíos rápidos y seguros a toda Colombia.`,
+      title: `${product.name} | ${formatCOP(product.price)} - alyshop Colombia`,
+      description: seoDescription,
       images: [
         {
           url: primaryImage,
-          width: 800,
-          height: 800,
-          alt: product.name,
+          width: 1200,
+          height: 630,
+          alt: `${product.name} - alyshop Colombia`,
         },
       ],
     },
     twitter: {
       card: "summary_large_image",
-      title: `${product.name} | alyshop`,
-      description: `${product.name} por ${formatCOP(product.price)}. Envíos a toda Colombia.`,
+      title: `${product.name} | ${formatCOP(product.price)}`,
+      description: seoDescription,
       images: [primaryImage],
     },
   };

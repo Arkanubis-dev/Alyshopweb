@@ -12,9 +12,22 @@ import {
 import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 
 export const metadata: Metadata = {
-  title: "Preguntas Frecuentes y Envíos | alyshop Colombia",
+  title: "Preguntas Frecuentes y Envíos",
   description:
-    "Conoce cómo comprar en alyshop, métodos de pago, costos de envío a toda Colombia, tiempos de entrega y garantías de tus productos.",
+    "Conoce cómo comprar en alyshop Colombia, métodos de pago, envíos gratis desde $90.000, tiempos de entrega en Bogotá y todo el país.",
+  alternates: {
+    canonical: "/preguntas-frecuentes",
+  },
+  openGraph: {
+    type: "website",
+    locale: "es_CO",
+    siteName: "alyshop",
+    url: "/preguntas-frecuentes",
+    title: "Preguntas Frecuentes y Envíos | alyshop Colombia",
+    description:
+      "Resuelve dudas sobre pagos, envíos a toda Colombia y compras por WhatsApp en alyshop.",
+    images: ["/og-image.jpg"],
+  },
 };
 
 const FAQS = [
