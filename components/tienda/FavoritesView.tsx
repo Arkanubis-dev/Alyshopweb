@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo } from "react";
 import Link from "next/link";
-import { Heart, ChevronRight, ShoppingBag, ArrowLeft } from "lucide-react";
+import { Heart, ChevronRight, ShoppingBag, ArrowLeft, Trash2 } from "lucide-react";
 import { useFavoritesStore } from "@/store/useFavoritesStore";
 import { useCartStore } from "@/store/useCartStore";
 import { Product } from "@/types";
@@ -10,17 +10,28 @@ import { ProductCard } from "./ProductCard";
 
 interface FavoritesViewProps {
   allProducts: Product[];
+  isLiveCatalog?: boolean;
 }
 
-export function FavoritesView({ allProducts }: FavoritesViewProps) {
+export function FavoritesView({ allProducts, isLiveCatalog = false }: FavoritesViewProps) {
   const favorites = useFavoritesStore((state) => state.favorites);
   const hasFavHydrated = useFavoritesStore((state) => state.hasHydrated);
+  const pruneFavorites = useFavoritesStore((state) => state.pruneFavorites);
+  const clearFavorites = useFavoritesStore((state) => state.clearFavorites);
   const addItem = useCartStore((state) => state.addItem);
+
+  // Sync out any stale/deleted product IDs once live catalog is ready
+  useEffect(() => {
+    if (hasFavHydrated && isLiveCatalog && allProducts.length > 0 && favorites.length > 0) {
+      pruneFavorites(allProducts.map((p) => p.id));
+    }
+  }, [hasFavHydrated, isLiveCatalog, allProducts, favorites.length, pruneFavorites]);
 
   // Filter products that are in the user's favorites list
   const favoritedProducts = useMemo(() => {
     if (!hasFavHydrated) return [];
-    return allProducts.filter((product) => favorites.includes(product.id));
+    const favoriteSet = new Set(favorites);
+    return allProducts.filter((product) => favoriteSet.has(product.id));
   }, [allProducts, favorites, hasFavHydrated]);
 
   const handleAddAllToCart = () => {
@@ -53,27 +64,52 @@ export function FavoritesView({ allProducts }: FavoritesViewProps) {
               Mis Productos Favoritos
             </h1>
             <p className="text-xs sm:text-sm text-[#7A7590]">
-              {favoritedProducts.length === 1
+              {!hasFavHydrated
+                ? "Cargando tus productos guardados..."
+                : favoritedProducts.length === 1
                 ? "1 artículo guardado para después"
                 : `${favoritedProducts.length} artículos guardados para después`}
             </p>
           </div>
         </div>
 
-        {favoritedProducts.length > 0 && (
-          <button
-            type="button"
-            onClick={handleAddAllToCart}
-            className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F472A8] hover:bg-[#E35E96] text-white text-xs sm:text-sm font-bold shadow-xs transition-transform active:scale-95"
-          >
-            <ShoppingBag className="w-4 h-4" />
-            <span>Agregar todos al carrito</span>
-          </button>
+        {hasFavHydrated && favoritedProducts.length > 0 && (
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleAddAllToCart}
+              className="inline-flex items-center justify-center gap-2 px-5 py-2.5 rounded-xl bg-[#F472A8] hover:bg-[#E35E96] text-white text-xs sm:text-sm font-bold shadow-xs transition-transform active:scale-95 cursor-pointer"
+            >
+              <ShoppingBag className="w-4 h-4" />
+              <span>Agregar todos al carrito</span>
+            </button>
+            <button
+              type="button"
+              onClick={clearFavorites}
+              className="inline-flex items-center justify-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#FAF5FB] hover:bg-red-50 text-[#7A7590] hover:text-red-600 border border-[#F0E8F2] text-xs sm:text-sm font-semibold transition-colors cursor-pointer"
+            >
+              <Trash2 className="w-4 h-4" />
+              <span>Vaciar lista</span>
+            </button>
+          </div>
         )}
       </div>
 
-      {/* Products Grid or Empty State */}
-      {favoritedProducts.length > 0 ? (
+      {/* Loading skeleton, Products Grid, or Empty State */}
+      {!hasFavHydrated ? (
+        <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
+          {[1, 2, 3, 4].map((n) => (
+            <div
+              key={n}
+              className="aspect-3/4 rounded-2xl bg-white border border-[#F0E8F2] animate-pulse p-3 space-y-3"
+            >
+              <div className="aspect-square rounded-xl bg-[#FAF5FB]" />
+              <div className="h-3.5 w-3/4 rounded bg-[#FAF5FB]" />
+              <div className="h-4 w-1/2 rounded bg-[#FAF5FB]" />
+            </div>
+          ))}
+        </div>
+      ) : favoritedProducts.length > 0 ? (
         <div className="grid grid-cols-2 sm:grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3 sm:gap-4.5">
           {favoritedProducts.map((product) => (
             <div key={product.id} className="h-full">

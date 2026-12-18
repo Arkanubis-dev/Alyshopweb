@@ -186,11 +186,59 @@ export async function getFeaturedProducts(): Promise<Product[]> {
       getProductsDisplayOrder(supabase),
       getSubcategoriesConfigQuery(supabase),
     ]);
-    const mapped = data.map((item: any) => mapDbProduct(item, subConfig.products));
+    const mapped = data.map((item) => mapDbProduct(item, subConfig.products));
     return sortProductsByDisplayOrder(mapped, orderList);
   } catch (err) {
     console.error("Error fetching products from Supabase:", err);
     return MOCK_PRODUCTS;
+  }
+}
+
+/**
+ * Fetch ALL active products from Supabase (including non-featured items).
+ * Returns `isLive` so callers know whether the live catalog loaded cleanly.
+ */
+export async function getAllActiveProducts(): Promise<{
+  products: Product[];
+  isLive: boolean;
+}> {
+  try {
+    const supabase = await createClient();
+    if (!supabase) return { products: MOCK_PRODUCTS, isLive: false };
+
+    const { data, error } = await supabase
+      .from("products")
+      .select(`
+        *,
+        categories (
+          name
+        ),
+        product_images (
+          id,
+          url,
+          sort_order,
+          is_primary
+        )
+      `)
+      .eq("is_active", true)
+      .order("created_at", { ascending: false });
+
+    if (error || !data) {
+      return { products: MOCK_PRODUCTS, isLive: false };
+    }
+
+    const [orderList, subConfig] = await Promise.all([
+      getProductsDisplayOrder(supabase),
+      getSubcategoriesConfigQuery(supabase),
+    ]);
+    const mapped = data.map((item) => mapDbProduct(item, subConfig.products));
+    return {
+      products: sortProductsByDisplayOrder(mapped, orderList),
+      isLive: true,
+    };
+  } catch (err) {
+    console.error("Error fetching all active products from Supabase:", err);
+    return { products: MOCK_PRODUCTS, isLive: false };
   }
 }
 
@@ -299,7 +347,7 @@ export async function getProductsByCategory(
       getProductsDisplayOrder(supabase),
       getSubcategoriesConfigQuery(supabase),
     ]);
-    const mapped = data.map((item: any) => mapDbProduct(item, subConfig.products));
+    const mapped = data.map((item) => mapDbProduct(item, subConfig.products));
     return {
       category,
       products: sortProductsByDisplayOrder(mapped, orderList),

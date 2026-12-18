@@ -16,7 +16,9 @@ interface ProductCardProps {
 export function ProductCard({ product }: ProductCardProps) {
   const [justAdded, setJustAdded] = useState(false);
   const addItem = useCartStore((state) => state.addItem);
-  const isFavorite = useFavoritesStore((state) => state.isFavorite(product.id));
+  const isFavorite = useFavoritesStore(
+    (state) => state.hasHydrated && state.favorites.includes(product.id)
+  );
   const toggleFavorite = useFavoritesStore((state) => state.toggleFavorite);
 
   const isOutOfStock = product.stock <= 0;

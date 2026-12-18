@@ -1,7 +1,8 @@
 import type { Metadata } from "next";
-import { getFeaturedProducts } from "@/lib/supabase/queries";
-import { MOCK_PRODUCTS } from "@/lib/mock-data";
+import { getAllActiveProducts } from "@/lib/supabase/queries";
 import { FavoritesView } from "@/components/tienda/FavoritesView";
+
+export const dynamic = "force-dynamic";
 
 export const metadata: Metadata = {
   title: "Mis Favoritos | alyshop Colombia",
@@ -9,9 +10,7 @@ export const metadata: Metadata = {
 };
 
 export default async function FavoritesPage() {
-  const featured = await getFeaturedProducts();
-  // Combine all known products for matching favorites
-  const allProducts = featured.length > 0 ? featured : MOCK_PRODUCTS;
+  const { products: allProducts, isLive } = await getAllActiveProducts();
 
-  return <FavoritesView allProducts={allProducts} />;
+  return <FavoritesView allProducts={allProducts} isLiveCatalog={isLive} />;
 }
