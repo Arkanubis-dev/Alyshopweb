@@ -25,6 +25,7 @@ export function BetaTesterSignupView() {
   const [errorMsg, setErrorMsg] = useState("");
   const [submittedEmail, setSubmittedEmail] = useState<string | null>(null);
   const [alreadyRegistered, setAlreadyRegistered] = useState(false);
+  const [rewardCode, setRewardCode] = useState<string | undefined>();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -46,6 +47,7 @@ export function BetaTesterSignupView() {
       }
 
       setAlreadyRegistered(Boolean(res.alreadyRegistered));
+      setRewardCode(res.rewardCode);
       setSubmittedEmail(email.trim().toLowerCase());
     } catch {
       setErrorMsg("Error de conexión. Intenta nuevamente.");
@@ -67,20 +69,46 @@ export function BetaTesterSignupView() {
               : "¡Ya eres parte de la Beta de Alyshop!"}
           </h2>
           <p className="text-xs sm:text-sm text-[#7A7590] leading-relaxed">
-            Registramos tu correo{" "}
-            <strong className="text-[#6D4BB8]">{submittedEmail}</strong>. Muy
-            pronto te enviaremos por correo electrónico el{" "}
-            <strong>enlace oficial de descarga en Google Play</strong> para
-            instalar la app como Beta Tester y empezar a ganar cupones y
-            recompensas exclusivas dentro de alyshop.
+            Enviamos a <strong className="text-[#6D4BB8]">{submittedEmail}</strong> un correo de bienvenida con los enlaces de descarga en Google Play y tu recompensa. Estamos agregando tu Gmail manualmente en Play Console — si al abrirlos aún aparece en activación, espera unos minutos e intenta de nuevo.
           </p>
         </div>
+
+        {rewardCode && (
+          <div className="p-4 rounded-2xl bg-[#FAF5FB] border-2 border-dashed border-[#6D4BB8] space-y-1">
+            <span className="text-[11px] font-extrabold uppercase text-[#6D4BB8] block">
+              Tu código único de bienvenida (5% OFF)
+            </span>
+            <p className="text-xl font-black tracking-widest text-[#31104C] font-mono">
+              {rewardCode}
+            </p>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row justify-center gap-2.5 pt-1">
+          <a
+            href="https://play.google.com/store/apps/details?id=co.alyshop.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-5 py-2.5 rounded-2xl bg-gradient-to-r from-[#6D4BB8] to-[#F472A8] text-white text-xs sm:text-sm font-extrabold shadow-xs hover:brightness-105 transition-all"
+          >
+            Unirse desde Android (Play Store)
+          </a>
+          <a
+            href="https://play.google.com/apps/testing/co.alyshop.app"
+            target="_blank"
+            rel="noopener noreferrer"
+            className="px-5 py-2.5 rounded-2xl bg-white border-2 border-[#6D4BB8] text-[#6D4BB8] text-xs sm:text-sm font-extrabold hover:bg-[#FAF5FB] transition-all"
+          >
+            Unirse desde la Web
+          </a>
+        </div>
+
         <div className="pt-2 flex flex-wrap justify-center gap-3">
           <Link
             href="/"
-            className="px-6 py-2.5 rounded-full bg-gradient-to-r from-[#6D4BB8] to-[#F472A8] text-white text-xs sm:text-sm font-bold shadow-xs hover:brightness-105 transition-all"
+            className="text-xs font-bold text-[#6D4BB8] hover:underline"
           >
-            Seguir comprando en la tienda
+            Seguir comprando en alyshop →
           </Link>
         </div>
       </div>

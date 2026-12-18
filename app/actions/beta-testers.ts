@@ -1,5 +1,6 @@
 "use server";
 
+import crypto from "crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
@@ -43,6 +44,7 @@ export async function registerBetaTesterAction(
   success: boolean;
   alreadyRegistered?: boolean;
   emailSent?: boolean;
+  rewardCode?: string;
   error?: string;
 }> {
   const parsed = betaTesterSchema.safeParse(input);
@@ -105,6 +107,34 @@ export async function registerBetaTesterAction(
     console.warn("No se pudo guardar beta tester en tabla privada:", err);
   }
 
+  let rewardCode: string | undefined;
+
+  if (!alreadyRegistered) {
+    // Generar código único de bienvenida (5% OFF uso único) asociado al correo del tester
+    const candidateCode = `ALY-BETA-${crypto.randomBytes(3).toString("hex").toUpperCase()}`;
+    try {
+      const admin = createAdminClient();
+      if (admin) {
+        const { error: couponErr } = await admin.from("coupons").insert({
+          code: candidateCode,
+          description: `Regalo bienvenida Beta Tester (${data.email})`,
+          discount_type: "percent",
+          discount_value: 5,
+          min_order_amount: 0,
+          max_uses: 1,
+          is_single_use: true,
+          intended_email: data.email,
+          is_active: true,
+        });
+        if (!couponErr) {
+          rewardCode = candidateCode;
+        }
+      }
+    } catch {
+      // No bloquear la inscripción si la creación del cupón falla
+    }
+  }
+
   const emailSent = alreadyRegistered
     ? true
     : await sendBetaTesterSignupEmails({
@@ -112,14 +142,17 @@ export async function registerBetaTesterAction(
         email: data.email,
         phone: data.phone || undefined,
         deviceNote: data.deviceNote || undefined,
+        rewardCode,
       });
 
   revalidatePath("/admin/beta-testers");
+  revalidatePath("/admin/cupones");
 
   return {
     success: true,
     alreadyRegistered,
     emailSent,
+    rewardCode,
   };
 }
 

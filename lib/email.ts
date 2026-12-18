@@ -654,11 +654,17 @@ export async function sendAbandonedCartReminderEmail({
   });
 }
 
+const BETA_ANDROID_PLAY_URL =
+  "https://play.google.com/store/apps/details?id=co.alyshop.app";
+const BETA_WEB_TESTING_URL =
+  "https://play.google.com/apps/testing/co.alyshop.app";
+
 export async function sendBetaTesterSignupEmails(input: {
   name: string;
   email: string;
   phone?: string;
   deviceNote?: string;
+  rewardCode?: string;
 }): Promise<boolean> {
   const adminEmail = getAdminNotificationEmail();
   const siteUrl = getPublicSiteUrl();
@@ -669,45 +675,83 @@ export async function sendBetaTesterSignupEmails(input: {
     <p style="margin:6px 0 0 0;"><strong>Correo Gmail para Google Play Console:</strong> <span style="color:#6D4BB8;font-weight:800;">${escapeHtml(input.email)}</span></p>
     ${input.phone ? `<p style="margin:6px 0 0 0;"><strong>WhatsApp:</strong> ${escapeHtml(input.phone)}</p>` : ""}
     ${input.deviceNote ? `<p style="margin:6px 0 0 0;"><strong>Celular / Comentario:</strong> ${escapeHtml(input.deviceNote)}</p>` : ""}
+    ${input.rewardCode ? `<p style="margin:6px 0 0 0;"><strong>Código único enviado al cliente (5% OFF):</strong> <span style="color:#10B981;font-weight:800;">${escapeHtml(input.rewardCode)}</span></p>` : ""}
   </div>
   <p style="margin:14px 0 0 0;font-size:12px;color:#5D5770;">
-    Agrega este correo a tu lista de <strong>Testers (Prueba cerrada)</strong> en Google Play Console y envíale el enlace oficial de descarga.
+    <strong>Acción pendiente:</strong> Ya le enviamos al cliente la plantilla con los dos enlaces de descarga y su código único. Ahora agrega este Gmail en <strong>Google Play Console → Prueba cerrada → Testers</strong> para habilitarle la descarga.
   </p>`;
 
+  const rewardBlockHtml = input.rewardCode
+    ? `
+    <div style="margin-top:14px;background:linear-gradient(135deg,#FAF5FB,#FFF5F9);border:2px dashed #6D4BB8;border-radius:16px;padding:16px;text-align:center;">
+      <p style="margin:0;font-size:11px;font-weight:800;letter-spacing:1px;text-transform:uppercase;color:#6D4BB8;">
+        Tu Código Exclusivo de Recompensa (5% OFF • Uso único)
+      </p>
+      <p style="margin:8px 0;font-size:22px;font-weight:900;letter-spacing:2px;color:#31104C;font-family:monospace;">
+        ${escapeHtml(input.rewardCode)}
+      </p>
+      <p style="margin:0;font-size:11px;color:#5D5770;line-height:1.5;">
+        Redímelo en tu cuenta (<a href="${siteUrl}/mi-cuenta" style="color:#6D4BB8;font-weight:700;">Billetera / Redimir</a>) o directamente en el checkout de <a href="${siteUrl}" style="color:#6D4BB8;font-weight:700;">alyshopoficial.com</a>. Se inactiva automáticamente al usarse.
+      </p>
+    </div>`
+    : "";
+
   const userBodyHtml = `
-  <div style="background-color:#FFF5F9;border:1px solid #F7D6E6;border-radius:14px;padding:16px 18px;font-size:13px;line-height:1.7;color:#2E2A3B;">
-    <p style="margin:0 0 8px 0;"><strong>¡Tu inscripción quedó registrada con éxito!</strong></p>
-    <p style="margin:0;"><strong>1. Activación en Google Play:</strong> Registraremos tu correo <strong>${escapeHtml(input.email)}</strong> en el grupo privado de Beta Testers.</p>
-    <p style="margin:6px 0 0 0;"><strong>2. Enlace de descarga:</strong> Te enviaremos a este mismo correo el link directo para descargar la App Beta de alyshop.</p>
-    <p style="margin:6px 0 0 0;"><strong>3. Recompensas VIP:</strong> Al probar la app recibirás cupones de descuento, regalos y beneficios especiales dentro de alyshop.</p>
-  </div>`;
+  <div style="background-color:#FFF5F9;border:1px solid #F7D6E6;border-radius:16px;padding:18px;font-size:13px;line-height:1.7;color:#2E2A3B;">
+    <p style="margin:0 0 8px 0;font-size:15px;color:#31104C;"><strong>¡Gracias por ser parte de la App Beta de alyshop! 💜</strong></p>
+    <p style="margin:0 0 14px 0;">
+      Registramos tu correo <strong>${escapeHtml(input.email)}</strong>. Aquí tienes tus accesos oficiales de descarga en Google Play para unirte al programa de prueba cerrada:
+    </p>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:12px 0;">
+      <tr>
+        <td style="padding-bottom:10px;">
+          <a href="${BETA_ANDROID_PLAY_URL}" style="display:block;text-align:center;background:linear-gradient(135deg,#6D4BB8,#F472A8);color:#FFFFFF;text-decoration:none;font-weight:800;font-size:13px;padding:13px 18px;border-radius:14px;">
+            📱 Unirse y Descargar en Android (Google Play)
+          </a>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <a href="${BETA_WEB_TESTING_URL}" style="display:block;text-align:center;background-color:#FFFFFF;color:#6D4BB8;border:2px solid #6D4BB8;text-decoration:none;font-weight:800;font-size:13px;padding:11px 18px;border-radius:14px;">
+            🌐 Unirse como Beta Tester desde la Web
+          </a>
+        </td>
+      </tr>
+    </table>
+
+    <div style="margin-top:12px;background-color:#FFFFFF;border:1px solid #EFE4F4;border-radius:12px;padding:12px 14px;font-size:12px;color:#5D5770;">
+      <strong style="color:#6D4BB8;">⏳ Activación manual en curso:</strong> Estamos agregando tu correo Gmail en Google Play Console en este momento. Si al abrir los enlaces todavía te aparece que la app no está disponible, espera unos minutos mientras activamos tu acceso e intenta de nuevo desde esa misma cuenta Gmail.
+    </div>
+  </div>
+  ${rewardBlockHtml}`;
 
   const [adminSent, userSent] = await Promise.all([
     sendEmailSafe({
       to: adminEmail,
       replyTo: input.email,
-      subject: `[Alyshop Beta] Nuevo tester inscrito: ${input.email}`,
+      subject: `[Alyshop Beta] Agregar a Play Store: ${input.email}`,
       html: renderEmailShell({
         badge: "Nuevo Beta Tester",
-        title: `${input.name} quiere probar la App Beta`,
+        title: `${input.name} solicitó acceso Beta`,
         intro:
-          "Un cliente dejó su correo para recibir el enlace de Google Play y participar por recompensas.",
+          "El sistema ya le respondió con los links de Google Play y su código único. Agrégalo en Play Console.",
         bodyHtml: adminBodyHtml,
-        ctaLabel: "Ir a alyshop",
-        ctaUrl: siteUrl,
+        ctaLabel: "Ver Beta Testers en Admin",
+        ctaUrl: `${siteUrl}/admin/beta-testers`,
       }),
     }),
     sendEmailSafe({
       to: input.email,
       replyTo: adminEmail,
-      subject: "¡Bienvenido(a) a la Beta de Alyshop! Pronto recibirás tu enlace y recompensas",
+      subject: "¡Bienvenido(a) a la App Beta de Alyshop! Tus enlaces y código exclusivo 🎁",
       html: renderEmailShell({
         badge: "Beta Tester Oficial",
         title: `¡Gracias por unirte, ${input.name}!`,
         intro:
-          "Eres uno de los primeros en acceder a nuestra aplicación Android en fase Beta.",
+          "Aquí tienes tus enlaces oficiales para descargar la app de alyshop en Android y tu cupón de regalo por acompañarnos en la Beta.",
         bodyHtml: userBodyHtml,
-        ctaLabel: "Seguir explorando alyshop",
+        ctaLabel: "Visitar tienda online alyshop",
         ctaUrl: siteUrl,
       }),
     }),
