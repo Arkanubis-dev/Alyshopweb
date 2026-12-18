@@ -1,20 +1,33 @@
+import crypto from "crypto";
 import { createClient } from "./server";
+import { createAdminClient } from "./admin";
 import { getFallbackOrder } from "@/lib/orders-cache";
 import { Order } from "@/types";
 
+function tokensMatch(a?: string | null, b?: string | null): boolean {
+  if (!a || !b) return false;
+  const bufA = Buffer.from(a);
+  const bufB = Buffer.from(b);
+  if (bufA.length !== bufB.length) return false;
+  return crypto.timingSafeEqual(bufA, bufB);
+}
+
 /**
- * Fetch an order by its consecutive code and validate its public token.
+ * Fetch an order by its consecutive code and validate its public token server-side
+ * using admin/service credentials so `orders` can stay locked from anon REST reads.
  */
 export async function getOrderByCodeAndToken(
   code: string,
   token?: string
 ): Promise<Order | null> {
-  if (!token) {
+  const cleanToken = token?.trim();
+  const cleanCode = code?.trim();
+  if (!cleanCode || !cleanToken || cleanToken.length < 12) {
     return null;
   }
 
   try {
-    const supabase = await createClient();
+    const supabase = createAdminClient() || (await createClient());
     if (supabase) {
       const { data, error } = await supabase
         .from("orders")
@@ -22,15 +35,11 @@ export async function getOrderByCodeAndToken(
           *,
           order_items (*)
         `)
-        .eq("code", code)
-        .eq("public_token", token)
+        .eq("code", cleanCode)
+        .eq("public_token", cleanToken)
         .single();
 
-      if (!error && data) {
-        if (data.public_token !== token) {
-          return null;
-        }
-
+      if (!error && data && tokensMatch(data.public_token, cleanToken)) {
         return {
           id: data.id,
           code: data.code,
@@ -56,35 +65,38 @@ export async function getOrderByCodeAndToken(
           internal_notes: data.internal_notes,
           created_at: data.created_at,
           parent_order_code: data.parent_order_code || undefined,
-          order_items: (data.order_items || []).map((i: any) => ({
-            id: i.id,
-            order_id: i.order_id,
-            product_id: i.product_id,
-            product_name: i.product_name,
+          order_items: (data.order_items || []).map((i: Record<string, unknown>) => ({
+            id: String(i.id),
+            order_id: String(i.order_id),
+            product_id: i.product_id ? String(i.product_id) : undefined,
+            product_name: String(i.product_name),
             unit_price: Number(i.unit_price),
-            quantity: i.quantity,
+            quantity: Number(i.quantity),
             subtotal: Number(i.subtotal),
-            image_url: i.image_url,
-            transferred_to_code: i.transferred_to_code || undefined,
-            transferred_from_code: i.transferred_from_code || undefined,
+            image_url: i.image_url ? String(i.image_url) : undefined,
+            transferred_to_code: i.transferred_to_code
+              ? String(i.transferred_to_code)
+              : undefined,
+            transferred_from_code: i.transferred_from_code
+              ? String(i.transferred_from_code)
+              : undefined,
           })),
         };
       }
     }
 
-    // Check fallback in-memory order cache
-    const fallback = getFallbackOrder(code);
-    if (fallback) {
-      if (fallback.public_token !== token) {
-        return null;
-      }
+    const fallback = getFallbackOrder(cleanCode);
+    if (fallback && tokensMatch(fallback.public_token, cleanToken)) {
       return fallback;
     }
 
     return null;
   } catch (err) {
     console.error("Error fetching order:", err);
-    const fallback = getFallbackOrder(code);
-    return fallback || null;
+    const fallback = getFallbackOrder(cleanCode);
+    if (fallback && tokensMatch(fallback.public_token, cleanToken)) {
+      return fallback;
+    }
+    return null;
   }
 }

@@ -16,6 +16,7 @@ import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
 import { validateCouponAction } from "./coupons";
 import { incrementCouponUsageInternal } from "@/lib/coupons-service";
 import { markCustomerCartRecovered } from "@/lib/abandoned-carts";
+import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 import crypto from "crypto";
 
 interface CartInputItem {
@@ -75,8 +76,101 @@ export async function createOrderAction(
     return { success: false, error: "El carrito de compras está vacío" };
   }
 
-  // 2.1 Validar cupón en el servidor si fue aplicado
-  const rawCartSubtotal = cartItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
+  const ip = await getRequestClientIp();
+  const orderAllowed = checkRateLimit(`create-order:${ip}`, 10, 10 * 60 * 1000);
+  if (!orderAllowed) {
+    return {
+      success: false,
+      error:
+        "Has enviado varios pedidos en muy poco tiempo. Espera unos minutos e intenta de nuevo.",
+    };
+  }
+
+  // 2.0 Verificar precios reales, estado activo y stock desde el servidor
+  const supabase = createAdminClient() || userClient;
+  const verifiedItems: CartInputItem[] = [];
+
+  if (supabase) {
+    const uniqueIds = Array.from(
+      new Set(cartItems.map((i) => i.product_id).filter(Boolean))
+    );
+
+    const { data: dbProducts, error: dbProdError } = await supabase
+      .from("products")
+      .select("id, name, price, stock, is_active, product_images(url, is_primary)")
+      .in("id", uniqueIds);
+
+    if (dbProdError || !dbProducts) {
+      return {
+        success: false,
+        error: "No pudimos verificar el catálogo de productos. Intenta nuevamente.",
+      };
+    }
+
+    const productMap = new Map(
+      dbProducts.map((p: Record<string, unknown>) => [String(p.id), p])
+    );
+
+    for (const item of cartItems) {
+      const safeQty = Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1)));
+      const dbProd = productMap.get(item.product_id);
+      if (!dbProd || dbProd.is_active === false) {
+        return {
+          success: false,
+          error: `El producto "${item.name}" ya no está disponible.`,
+        };
+      }
+      const stock = Number(dbProd.stock ?? 0);
+      if (stock < safeQty) {
+        return {
+          success: false,
+          error: `Stock insuficiente para "${String(dbProd.name || item.name)}". Solo quedan ${Math.max(0, stock)} disponibles.`,
+        };
+      }
+      const imgs = Array.isArray(dbProd.product_images)
+        ? (dbProd.product_images as Array<{ url?: unknown; is_primary?: unknown }>)
+        : [];
+      const primaryImg = imgs.find((im) => im.is_primary) || imgs[0];
+      const resolvedImageUrl =
+        typeof primaryImg?.url === "string" && primaryImg.url
+          ? primaryImg.url
+          : item.image_url;
+      verifiedItems.push({
+        product_id: String(dbProd.id),
+        name: String(dbProd.name || item.name),
+        price: Math.max(0, Number(dbProd.price) || 0),
+        quantity: safeQty,
+        image_url: resolvedImageUrl,
+      });
+    }
+  } else {
+    for (const item of cartItems) {
+      const safeQty = Math.max(1, Math.min(99, Math.floor(Number(item.quantity) || 1)));
+      const mockProd = MOCK_PRODUCTS.find((p) => p.id === item.product_id);
+      if (!mockProd) {
+        return {
+          success: false,
+          error: `El producto "${item.name}" no existe.`,
+        };
+      }
+      if (mockProd.stock < safeQty) {
+        return {
+          success: false,
+          error: `Stock insuficiente para "${mockProd.name}". Solo quedan ${mockProd.stock} disponibles.`,
+        };
+      }
+      verifiedItems.push({
+        product_id: mockProd.id,
+        name: mockProd.name,
+        price: mockProd.price,
+        quantity: safeQty,
+        image_url: mockProd.images?.[0]?.url || item.image_url,
+      });
+    }
+  }
+
+  // 2.1 Validar cupón en el servidor usando precios verificados del catálogo
+  const rawCartSubtotal = verifiedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
   let appliedCouponCode: string | undefined;
   let discountAmount = 0;
 
@@ -113,19 +207,23 @@ export async function createOrderAction(
   });
 
   try {
-    const supabase = createAdminClient() || (await createClient());
-
     // =========================================================================
     // INTENTO 1: SUPABASE (RPC o Inserción Directa)
     // =========================================================================
     if (supabase) {
-      const rpcItems = cartItems.map((item) => ({
+      const rpcItems = verifiedItems.map((item) => ({
         product_id: item.product_id,
         quantity: item.quantity,
       }));
 
-      let rpcResult: any = null;
-      let rpcError: any = null;
+      let rpcResult: {
+        order_id?: string;
+        code: string;
+        public_token: string;
+        subtotal: number | string;
+        total: number | string;
+      } | null = null;
+      let rpcError: { message?: string } | null = null;
 
       // 1.1 Intentar RPC con la firma completa (incluyendo email y cédula)
       const resFull = await supabase.rpc("create_order", {
@@ -195,9 +293,9 @@ export async function createOrderAction(
             }
 
             const token = crypto.randomBytes(16).toString("hex");
-            const calcSubtotal = cartItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
+            const calcSubtotal = verifiedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
 
-            const directPayload: any = {
+            const directPayload: Record<string, unknown> = {
               code: nextCode,
               public_token: token,
               customer_name: data.customer_name,
@@ -214,7 +312,13 @@ export async function createOrderAction(
             };
 
             // Intentar con customer_email y customer_id_number
-            let directOrder: any = null;
+            let directOrder: {
+              id: string;
+              code: string;
+              public_token: string;
+              subtotal: number;
+              total: number;
+            } | null = null;
             const { data: dOrder, error: dErr } = await supabase
               .from("orders")
               .insert({
@@ -239,7 +343,7 @@ export async function createOrderAction(
 
             if (directOrder) {
               await supabase.from("order_items").insert(
-                cartItems.map((ci) => ({
+                verifiedItems.map((ci) => ({
                   order_id: directOrder.id,
                   product_id: ci.product_id,
                   product_name: ci.name,
@@ -317,7 +421,7 @@ export async function createOrderAction(
           discount_amount: discountAmount,
           status: "pendiente",
           created_at: new Date().toISOString(),
-          order_items: cartItems.map((ci, idx) => ({
+          order_items: verifiedItems.map((ci, idx) => ({
             id: `item-${idx}-${Date.now()}`,
             order_id: rpcResult.order_id || orderCode,
             product_id: ci.product_id,
@@ -360,7 +464,7 @@ export async function createOrderAction(
           neighborhood: data.neighborhood,
           deliveryText,
           deliveryMethod: data.delivery_method,
-          items: cartItems,
+          items: verifiedItems,
           subtotal,
           couponCode: appliedCouponCode,
           discountAmount,
@@ -388,8 +492,8 @@ export async function createOrderAction(
       } else if (rpcError) {
         console.warn("Supabase RPC failed or returned error, evaluating fallback:", rpcError);
         if (
-          rpcError.message.includes("Stock insuficiente") ||
-          rpcError.message.includes("no existe")
+          rpcError.message?.includes("Stock insuficiente") ||
+          rpcError.message?.includes("no existe")
         ) {
           return { success: false, error: rpcError.message };
         }
@@ -399,30 +503,19 @@ export async function createOrderAction(
     // =========================================================================
     // INTENTO 2: FALLBACK LOCAL (Modo desarrollo antes de conectar credenciales)
     // =========================================================================
-    // Validar stock con datos locales
-    for (const item of cartItems) {
-      const mockProd = MOCK_PRODUCTS.find((p) => p.id === item.product_id);
-      if (mockProd && mockProd.stock < item.quantity) {
-        return {
-          success: false,
-          error: `Stock insuficiente para "${mockProd.name}". Solo quedan ${mockProd.stock} disponibles.`,
-        };
-      }
-    }
-
     // Generar código consecutivo y token aleatorio
     const randomNum = Math.floor(1000 + Math.random() * 9000);
     const orderCode = `ALY-${randomNum}`;
     const publicToken = crypto.randomBytes(16).toString("hex");
 
-    const subtotal = cartItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
+    const subtotal = verifiedItems.reduce((acc, i) => acc + i.price * i.quantity, 0);
     const shippingCost = 0;
     const total = Math.max(0, subtotal - discountAmount) + shippingCost;
     if (appliedCouponCode) {
       await incrementCouponUsageInternal(appliedCouponCode);
     }
 
-    const orderItems: OrderItem[] = cartItems.map((item, idx) => ({
+    const orderItems: OrderItem[] = verifiedItems.map((item, idx) => ({
       id: `item-${idx}-${Date.now()}`,
       order_id: `order-${Date.now()}`,
       product_id: item.product_id,
@@ -486,7 +579,7 @@ export async function createOrderAction(
       neighborhood: data.neighborhood,
       deliveryText,
       deliveryMethod: data.delivery_method,
-      items: cartItems,
+      items: verifiedItems,
       subtotal,
       couponCode: appliedCouponCode,
       discountAmount,
@@ -511,11 +604,14 @@ export async function createOrderAction(
       public_token: publicToken,
       whatsapp_url: whatsappUrl,
     };
-  } catch (err: any) {
+  } catch (err: unknown) {
     console.error("Error creating order:", err);
     return {
       success: false,
-      error: err.message || "Ocurrió un error inesperado al procesar el pedido.",
+      error:
+        err instanceof Error
+          ? err.message
+          : "Ocurrió un error inesperado al procesar el pedido.",
     };
   }
 }

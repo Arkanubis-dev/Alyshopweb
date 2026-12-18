@@ -3,6 +3,7 @@
 import { z } from "zod";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { sendBetaTesterSignupEmails } from "@/lib/email";
+import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 
 const betaTesterSchema = z.object({
   name: z
@@ -32,14 +33,6 @@ const betaTesterSchema = z.object({
 
 export type BetaTesterInput = z.infer<typeof betaTesterSchema>;
 
-interface StoredBetaTester {
-  name: string;
-  email: string;
-  phone?: string;
-  deviceNote?: string;
-  registeredAt: string;
-}
-
 export async function registerBetaTesterAction(
   input: BetaTesterInput
 ): Promise<{
@@ -64,53 +57,48 @@ export async function registerBetaTesterAction(
   }
 
   const data = parsed.data;
+  const ip = await getRequestClientIp();
+  const ipAllowed = checkRateLimit(`beta-ip:${ip}`, 5, 10 * 60 * 1000);
+  const emailAllowed = checkRateLimit(`beta-email:${data.email}`, 3, 30 * 60 * 1000);
+  if (!ipAllowed || !emailAllowed) {
+    return {
+      success: false,
+      error: "Has enviado varias solicitudes seguidas. Intenta de nuevo en unos minutos.",
+    };
+  }
+
   let alreadyRegistered = false;
 
-  // Guardar lista persistente en Supabase settings (key: beta_testers_registry)
+  // Guardar en tabla privada dedicada (beta_testers) sin exponer correos en settings públicos
   try {
     const admin = createAdminClient();
     if (admin) {
-      const { data: existingRow } = await admin
-        .from("settings")
-        .select("value")
-        .eq("key", "beta_testers_registry")
+      const { data: existingRow, error: lookupError } = await admin
+        .from("beta_testers")
+        .select("id")
+        .eq("email", data.email)
         .maybeSingle();
 
-      const currentList: StoredBetaTester[] = Array.isArray(
-        (existingRow?.value as { testers?: StoredBetaTester[] } | null)?.testers
-      )
-        ? ((existingRow?.value as { testers: StoredBetaTester[] }).testers)
-        : [];
-
-      const exists = currentList.some(
-        (t) => t.email.toLowerCase() === data.email.toLowerCase()
-      );
-
-      if (exists) {
-        alreadyRegistered = true;
-      } else {
-        const updatedList: StoredBetaTester[] = [
-          {
+      if (!lookupError) {
+        if (existingRow) {
+          alreadyRegistered = true;
+        } else {
+          const { error: insertError } = await admin.from("beta_testers").insert({
             name: data.name,
             email: data.email,
-            ...(data.phone ? { phone: data.phone } : {}),
-            ...(data.deviceNote ? { deviceNote: data.deviceNote } : {}),
-            registeredAt: new Date().toISOString(),
-          },
-          ...currentList,
-        ].slice(0, 500);
-
-        await admin.from("settings").upsert(
-          {
-            key: "beta_testers_registry",
-            value: { testers: updatedList },
-          },
-          { onConflict: "key" }
-        );
+            phone: data.phone || null,
+            device_note: data.deviceNote || null,
+          });
+          if (insertError?.code === "23505") {
+            alreadyRegistered = true;
+          }
+        }
+      } else {
+        console.warn("Tabla privada beta_testers aún no migrada:", lookupError.message);
       }
     }
   } catch (err) {
-    console.warn("No se pudo guardar beta tester en settings:", err);
+    console.warn("No se pudo guardar beta tester en tabla privada:", err);
   }
 
   const emailSent = alreadyRegistered

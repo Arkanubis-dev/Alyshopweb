@@ -9,6 +9,7 @@ import {
 } from "@/lib/admin-session";
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
+import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 
 export interface LoginResult {
   success: boolean;
@@ -23,6 +24,15 @@ export async function loginAdminAction(
 
   if (!email || !password) {
     return { success: false, error: "Por favor ingresa correo y contraseña" };
+  }
+
+  const ip = await getRequestClientIp();
+  const loginAllowed = checkRateLimit(`admin-login:${ip}`, 8, 10 * 60 * 1000);
+  if (!loginAllowed) {
+    return {
+      success: false,
+      error: "Demasiados intentos de inicio de sesión. Espera unos minutos.",
+    };
   }
 
   try {

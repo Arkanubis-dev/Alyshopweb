@@ -5,6 +5,11 @@ import { createAdminClient } from "@/lib/supabase/admin";
 import { createClient } from "@/lib/supabase/server";
 import { ProductReview } from "@/types";
 import { sendNewReviewAdminEmail } from "@/lib/email";
+import {
+  detectSafeImageType,
+  isTrustedSupabaseProductImageUrl,
+} from "@/lib/image-validation";
+import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 
 function mapDbReview(row: Record<string, unknown>): ProductReview {
   const photos = Array.isArray(row.photo_urls)
@@ -254,16 +259,20 @@ export async function uploadReviewPhotoAction(
       return { success: false, error: "Debes iniciar sesión para subir fotos." };
     }
 
+    const ip = await getRequestClientIp();
+    const uploadAllowed = checkRateLimit(`review-upload:${user.id}:${ip}`, 12, 10 * 60 * 1000);
+    if (!uploadAllowed) {
+      return {
+        success: false,
+        error: "Subiste demasiadas fotos seguidas. Espera unos minutos e intenta de nuevo.",
+      };
+    }
+
     const file = formData.get("file") as File | null;
     if (!file) return { success: false, error: "No se seleccionó archivo." };
 
-    if (file.size > 4 * 1024 * 1024) {
+    if (file.size === 0 || file.size > 4 * 1024 * 1024) {
       return { success: false, error: "La imagen supera el máximo de 4 MB." };
-    }
-
-    const allowed = ["image/jpeg", "image/png", "image/webp"];
-    if (file.type && !allowed.includes(file.type)) {
-      return { success: false, error: "Formato no permitido. Usa JPG, PNG o WebP." };
     }
 
     const admin = createAdminClient();
@@ -271,14 +280,21 @@ export async function uploadReviewPhotoAction(
       return { success: false, error: "Almacenamiento no configurado." };
     }
 
-    const ext = file.type === "image/png" ? "png" : file.type === "image/webp" ? "webp" : "jpg";
-    const filePath = `reviews/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${ext}`;
     const buffer = Buffer.from(await file.arrayBuffer());
+    const detected = detectSafeImageType(buffer);
+    if (!detected) {
+      return {
+        success: false,
+        error: "Archivo inválido. Solo se permiten imágenes reales JPG, PNG o WebP.",
+      };
+    }
+
+    const filePath = `reviews/${user.id}/${Date.now()}-${Math.random().toString(36).slice(2, 8)}.${detected.ext}`;
 
     const { data, error } = await admin.storage
       .from("products")
       .upload(filePath, buffer, {
-        contentType: file.type || "image/jpeg",
+        contentType: detected.mime,
         upsert: true,
       });
 
@@ -327,7 +343,9 @@ export async function submitProductReviewAction({
     };
   }
   const safeRating = Math.min(5, Math.max(1, Math.round(Number(rating) || 5)));
-  const cleanPhotos = (photoUrls || []).filter((u) => typeof u === "string" && u.length > 0).slice(0, 4);
+  const cleanPhotos = (photoUrls || [])
+    .filter((u) => isTrustedSupabaseProductImageUrl(u))
+    .slice(0, 4);
 
   const supabaseUser = await createClient();
   if (!supabaseUser) {
@@ -337,6 +355,17 @@ export async function submitProductReviewAction({
   const {
     data: { user },
   } = await supabaseUser.auth.getUser();
+
+  if (user) {
+    const ip = await getRequestClientIp();
+    const reviewAllowed = checkRateLimit(`review-submit:${user.id}:${ip}`, 6, 10 * 60 * 1000);
+    if (!reviewAllowed) {
+      return {
+        success: false,
+        error: "Enviaste demasiadas reseñas seguidas. Intenta más tarde.",
+      };
+    }
+  }
 
   if (!user || !user.email) {
     return {

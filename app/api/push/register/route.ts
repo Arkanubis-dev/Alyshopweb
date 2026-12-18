@@ -1,9 +1,19 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 
 export async function POST(request: Request) {
   try {
+    const ip = await getRequestClientIp();
+    const allowed = checkRateLimit(`push-register:${ip}`, 20, 10 * 60 * 1000);
+    if (!allowed) {
+      return NextResponse.json(
+        { success: false, error: "Demasiadas solicitudes. Intenta más tarde." },
+        { status: 429 }
+      );
+    }
+
     const body = (await request.json().catch(() => null)) as {
       token?: unknown;
       platform?: unknown;

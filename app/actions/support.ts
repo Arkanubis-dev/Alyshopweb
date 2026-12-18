@@ -2,6 +2,7 @@
 
 import { z } from "zod";
 import { sendSupportTicketEmails } from "@/lib/email";
+import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 
 const SUPPORT_TYPES: Record<string, string> = {
   consulta: "Consulta o solicitud",
@@ -68,6 +69,15 @@ export async function submitSupportTicketAction(input: SupportTicketInput): Prom
   // Campo trampa antispam
   if (parsed.data.website && parsed.data.website.trim().length > 0) {
     return { success: true, ticketId: "TKT-OK" };
+  }
+
+  const ip = await getRequestClientIp();
+  const allowed = checkRateLimit(`support:${ip}`, 4, 10 * 60 * 1000);
+  if (!allowed) {
+    return {
+      success: false,
+      error: "Has enviado varios tickets seguidos. Espera unos minutos antes de enviar otro.",
+    };
   }
 
   const data = parsed.data;
