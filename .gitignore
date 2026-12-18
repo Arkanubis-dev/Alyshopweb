@@ -47,5 +47,7 @@ android-app/build/
 android-app/app/build/
 android-app/local.properties
 android-app/keystore.properties
+android-app/private-signing/
 *.jks
 *.keystore
+*.p12

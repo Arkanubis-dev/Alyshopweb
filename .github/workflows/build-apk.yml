@@ -64,7 +64,7 @@ jobs:
             exit 0
           fi
 
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/alyshop-release.jks"
+          echo "$ANDROID_KEYSTORE_BASE64" | tr -d '\r\n ' | base64 -d > "$RUNNER_TEMP/alyshop-release.jks"
           export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/alyshop-release.jks"
 
           cd android-app
@@ -72,6 +72,7 @@ jobs:
           cd ..
 
           cp android-app/app/build/outputs/bundle/release/app-release.aab alyshop-playstore.aab
+          jarsigner -verify alyshop-playstore.aab
           rm -f "$RUNNER_TEMP/alyshop-release.jks"
           echo "has_aab=true" >> "$GITHUB_OUTPUT"
 
