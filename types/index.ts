@@ -272,11 +272,13 @@ export interface BannerSlide {
   title: string;
   subtitle: string;
   highlight_text?: string;
+  badge_text?: string;
   cta_text: string;
   link: string;
   image_url: string;
   bg_gradient: string;
   sort_order: number;
+  duration_ms?: number;
   is_active: boolean;
 }
 

@@ -23,16 +23,18 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
     setCurrentIndex((prev) => (prev === slides.length - 1 ? 0 : prev + 1));
   }, [slides.length]);
 
+  const safeIndex = currentIndex < slides.length ? currentIndex : 0;
+  const currentSlide = slides[safeIndex];
+  const slideDurationMs = currentSlide?.duration_ms || 6000;
+
   useEffect(() => {
     if (isPaused || slides.length <= 1) return;
-    const interval = setInterval(nextSlide, 6000);
-    return () => clearInterval(interval);
-  }, [isPaused, nextSlide, slides.length]);
+    const timer = setTimeout(nextSlide, slideDurationMs);
+    return () => clearTimeout(timer);
+  }, [isPaused, nextSlide, slides.length, safeIndex, slideDurationMs]);
 
   if (!slides || slides.length === 0) return null;
 
-  const safeIndex = currentIndex < slides.length ? currentIndex : 0;
-  const currentSlide = slides[safeIndex];
   const hasText = Boolean(currentSlide.title?.trim() || currentSlide.subtitle?.trim());
   const ctaText = currentSlide.cta_text?.trim() || "";
   const isLongCtaNotice = ctaText.length > 32;
@@ -111,7 +113,7 @@ export function HeroCarousel({ slides }: HeroCarouselProps) {
               >
                 <div className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/85 backdrop-blur-xs w-fit text-[11px] sm:text-xs font-bold text-[#6D4BB8] shadow-2xs border border-[#EADDF2]">
                   <Sparkles className="w-3.5 h-3.5 text-[#F472A8] shrink-0" />
-                  <span>Anuncio alyshop • Envíos Colombia</span>
+                  <span>{currentSlide.badge_text || "Anuncio alyshop • Envíos Colombia"}</span>
                 </div>
 
                 {currentSlide.title && (

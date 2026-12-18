@@ -7,6 +7,7 @@ import {
 } from "@/lib/supabase/queries";
 import { getFlashDealsConfigAction } from "@/app/actions/coupons";
 import { MOCK_TRUST_ITEMS } from "@/lib/mock-data";
+import type { BannerSlide } from "@/types";
 import { CategorySidebar } from "@/components/tienda/CategorySidebar";
 import { HeroCarousel } from "@/components/tienda/HeroCarousel";
 import { CategoryPills } from "@/components/tienda/CategoryPills";
@@ -70,6 +71,23 @@ export default async function HomePage() {
           (p) => p.compare_price && p.compare_price > p.price && p.stock > 0
         );
 
+  const betaAppBanner: BannerSlide = {
+    id: "alyshop-app-beta-promo",
+    badge_text: "App Android Beta • Gana Recompensas",
+    title: "¡Prueba nuestra App Beta y gana cupones!",
+    subtitle:
+      "Sé de los primeros en descargar la app oficial de alyshop. Inscribe tu correo para enviarte el enlace privado de Beta Tester y recibe cupones y recompensas exclusivas dentro de la app.",
+    cta_text: "Inscribir mi correo gratis",
+    link: "/app-beta",
+    image_url: "/app-beta-banner.jpg",
+    bg_gradient: "from-[#EEEAFB] via-[#FCE4EF] to-[#FFFBF7]",
+    sort_order: 0,
+    duration_ms: 10000,
+    is_active: true,
+  };
+
+  const orderedBanners = [betaAppBanner, ...bannerSlides];
+
   const trustItems = MOCK_TRUST_ITEMS;
 
   return (
@@ -92,7 +110,7 @@ export default async function HomePage() {
           </h1>
 
           {/* a) Banner Hero Carousel */}
-          <HeroCarousel slides={bannerSlides} />
+          <HeroCarousel slides={orderedBanners} />
 
           {/* b) Fila de Categorías Circulares */}
           <CategoryPills categories={categories} />

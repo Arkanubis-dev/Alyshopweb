@@ -653,3 +653,65 @@ export async function sendAbandonedCartReminderEmail({
     }),
   });
 }
+
+export async function sendBetaTesterSignupEmails(input: {
+  name: string;
+  email: string;
+  phone?: string;
+  deviceNote?: string;
+}): Promise<boolean> {
+  const adminEmail = getAdminNotificationEmail();
+  const siteUrl = getPublicSiteUrl();
+
+  const adminBodyHtml = `
+  <div style="background-color:#FAF5FB;border:1px solid #EFE4F4;border-radius:14px;padding:16px 18px;font-size:13px;line-height:1.7;">
+    <p style="margin:0;"><strong>Nombre:</strong> ${escapeHtml(input.name)}</p>
+    <p style="margin:6px 0 0 0;"><strong>Correo Gmail para Google Play Console:</strong> <span style="color:#6D4BB8;font-weight:800;">${escapeHtml(input.email)}</span></p>
+    ${input.phone ? `<p style="margin:6px 0 0 0;"><strong>WhatsApp:</strong> ${escapeHtml(input.phone)}</p>` : ""}
+    ${input.deviceNote ? `<p style="margin:6px 0 0 0;"><strong>Celular / Comentario:</strong> ${escapeHtml(input.deviceNote)}</p>` : ""}
+  </div>
+  <p style="margin:14px 0 0 0;font-size:12px;color:#5D5770;">
+    Agrega este correo a tu lista de <strong>Testers (Prueba cerrada)</strong> en Google Play Console y envíale el enlace oficial de descarga.
+  </p>`;
+
+  const userBodyHtml = `
+  <div style="background-color:#FFF5F9;border:1px solid #F7D6E6;border-radius:14px;padding:16px 18px;font-size:13px;line-height:1.7;color:#2E2A3B;">
+    <p style="margin:0 0 8px 0;"><strong>¡Tu inscripción quedó registrada con éxito!</strong></p>
+    <p style="margin:0;"><strong>1. Activación en Google Play:</strong> Registraremos tu correo <strong>${escapeHtml(input.email)}</strong> en el grupo privado de Beta Testers.</p>
+    <p style="margin:6px 0 0 0;"><strong>2. Enlace de descarga:</strong> Te enviaremos a este mismo correo el link directo para descargar la App Beta de alyshop.</p>
+    <p style="margin:6px 0 0 0;"><strong>3. Recompensas VIP:</strong> Al probar la app recibirás cupones de descuento, regalos y beneficios especiales dentro de alyshop.</p>
+  </div>`;
+
+  const [adminSent, userSent] = await Promise.all([
+    sendEmailSafe({
+      to: adminEmail,
+      replyTo: input.email,
+      subject: `[Alyshop Beta] Nuevo tester inscrito: ${input.email}`,
+      html: renderEmailShell({
+        badge: "Nuevo Beta Tester",
+        title: `${input.name} quiere probar la App Beta`,
+        intro:
+          "Un cliente dejó su correo para recibir el enlace de Google Play y participar por recompensas.",
+        bodyHtml: adminBodyHtml,
+        ctaLabel: "Ir a alyshop",
+        ctaUrl: siteUrl,
+      }),
+    }),
+    sendEmailSafe({
+      to: input.email,
+      replyTo: adminEmail,
+      subject: "¡Bienvenido(a) a la Beta de Alyshop! Pronto recibirás tu enlace y recompensas",
+      html: renderEmailShell({
+        badge: "Beta Tester Oficial",
+        title: `¡Gracias por unirte, ${input.name}!`,
+        intro:
+          "Eres uno de los primeros en acceder a nuestra aplicación Android en fase Beta.",
+        bodyHtml: userBodyHtml,
+        ctaLabel: "Seguir explorando alyshop",
+        ctaUrl: siteUrl,
+      }),
+    }),
+  ]);
+
+  return adminSent || userSent;
+}
