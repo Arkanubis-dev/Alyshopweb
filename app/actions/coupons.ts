@@ -8,6 +8,7 @@ import { Coupon, CouponDiscountType, FlashDealsConfig } from "@/types";
 import { calculateCouponDiscount } from "@/lib/promotions";
 import { checkIsAdmin, requireAdmin } from "./auth";
 import { recordAdminAuditLog } from "@/lib/audit-log";
+import { sendSingleUseCouponEmail } from "@/lib/email";
 
 const DEFAULT_FLASH_DEALS: FlashDealsConfig = {
   enabled: true,
@@ -302,13 +303,20 @@ export interface GenerateSingleUseCouponsInput {
   prefix?: string;
   description?: string;
   intended_email?: string;
+  send_email?: boolean;
   min_order_amount?: number;
   expires_at?: string;
 }
 
 export async function generateSingleUseCouponsAction(
   input: GenerateSingleUseCouponsInput
-): Promise<{ success: boolean; coupons?: Coupon[]; error?: string }> {
+): Promise<{
+  success: boolean;
+  coupons?: Coupon[];
+  emailSent?: boolean;
+  sentTo?: string;
+  error?: string;
+}> {
   if (!(await checkIsAdmin())) {
     return { success: false, error: "Acceso no autorizado." };
   }
@@ -326,6 +334,10 @@ export async function generateSingleUseCouponsAction(
   const cleanPrefix = (input.prefix?.trim() || defaultPrefix)
     .toUpperCase()
     .replace(/[^A-Z0-9-]/g, "");
+
+  const cleanIntendedEmail = input.intended_email?.trim().toLowerCase() || "";
+  const hasValidRecipient =
+    cleanIntendedEmail.includes("@") && cleanIntendedEmail.includes(".");
 
   const created: Coupon[] = [];
 
@@ -349,7 +361,8 @@ export async function generateSingleUseCouponsAction(
       min_order_amount: input.min_order_amount || 0,
       max_uses: 1,
       is_single_use: true,
-      intended_email: qty === 1 ? input.intended_email : undefined,
+      intended_email:
+        qty === 1 && cleanIntendedEmail ? cleanIntendedEmail : undefined,
       expires_at: input.expires_at || null,
     });
 
@@ -363,14 +376,140 @@ export async function generateSingleUseCouponsAction(
     if (res.coupon) created.push(res.coupon);
   }
 
+  let emailSent = false;
+  let sentTo: string | undefined;
+
+  if (
+    qty === 1 &&
+    hasValidRecipient &&
+    input.send_email !== false &&
+    created.length > 0
+  ) {
+    emailSent = await sendSingleUseCouponEmail({
+      recipientEmail: cleanIntendedEmail,
+      coupon: created[0],
+    });
+    if (emailSent) {
+      sentTo = cleanIntendedEmail;
+    }
+  }
+
   await recordAdminAuditLog({
     action: `Generación de ${created.length} cupón(es) único(s)`,
     entity_type: "sistema",
-    details: `Tipo: ${input.discount_type} • Código(s): ${created.map((c) => c.code).join(", ")}${input.intended_email ? ` • Para: ${input.intended_email}` : ""}`,
+    details: `Tipo: ${input.discount_type} • Código(s): ${created.map((c) => c.code).join(", ")}${cleanIntendedEmail ? ` • Para: ${cleanIntendedEmail}` : ""}${emailSent ? " (Correo enviado)" : ""}`,
   });
 
   revalidatePath("/admin/cupones");
-  return { success: true, coupons: created };
+  return { success: true, coupons: created, emailSent, sentTo };
+}
+
+export async function sendCouponByEmailAction(
+  couponId: string,
+  recipientEmail: string
+): Promise<{ success: boolean; sentTo?: string; error?: string }> {
+  try {
+    if (!(await checkIsAdmin())) {
+      return { success: false, error: "Acceso no autorizado." };
+    }
+
+    const cleanEmail = recipientEmail.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@") || !cleanEmail.includes(".")) {
+      return {
+        success: false,
+        error: "Ingresa un correo electrónico válido (ej: cliente@gmail.com).",
+      };
+    }
+
+    const supabase = createAdminClient();
+    let targetCoupon: {
+      id: string;
+      code: string;
+      discount_type: string;
+      discount_value: number;
+      min_order_amount?: number;
+      expires_at?: string | null;
+      description?: string | null;
+      is_active: boolean;
+      redeemed_at?: string | null;
+    } | null = null;
+
+    if (supabase) {
+      const { data, error } = await supabase
+        .from("coupons")
+        .select(
+          "id, code, description, discount_type, discount_value, min_order_amount, expires_at, is_active, redeemed_at"
+        )
+        .eq("id", couponId)
+        .maybeSingle();
+
+      if (error) throw error;
+      if (data) {
+        targetCoupon = data;
+      }
+    } else {
+      const found = fallbackCouponsStore.find((c) => c.id === couponId);
+      if (found) {
+        targetCoupon = found;
+      }
+    }
+
+    if (!targetCoupon) {
+      return { success: false, error: "No se encontró el cupón." };
+    }
+    if (targetCoupon.redeemed_at) {
+      return {
+        success: false,
+        error: "Este cupón ya fue redimido y no se puede enviar.",
+      };
+    }
+    if (!targetCoupon.is_active) {
+      return {
+        success: false,
+        error: "Activa el cupón antes de enviarlo por correo.",
+      };
+    }
+
+    const sent = await sendSingleUseCouponEmail({
+      recipientEmail: cleanEmail,
+      coupon: targetCoupon,
+    });
+
+    if (!sent) {
+      return {
+        success: false,
+        error:
+          "No se pudo enviar el correo (verifica RESEND_API_KEY en Vercel). Puedes copiar el texto manualmente.",
+      };
+    }
+
+    if (supabase) {
+      await supabase
+        .from("coupons")
+        .update({ intended_email: cleanEmail })
+        .eq("id", couponId);
+    } else {
+      const found = fallbackCouponsStore.find((c) => c.id === couponId);
+      if (found) found.intended_email = cleanEmail;
+    }
+
+    await recordAdminAuditLog({
+      action: `Envío de cupón ${targetCoupon.code} por correo`,
+      entity_type: "sistema",
+      details: `Enviado a: ${cleanEmail}`,
+    });
+
+    revalidatePath("/admin/cupones");
+    return { success: true, sentTo: cleanEmail };
+  } catch (err) {
+    return {
+      success: false,
+      error:
+        err instanceof Error
+          ? err.message
+          : "Error inesperado al enviar el cupón por correo.",
+    };
+  }
 }
 
 export async function toggleCouponAction(

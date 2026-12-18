@@ -759,3 +759,144 @@ export async function sendBetaTesterSignupEmails(input: {
 
   return adminSent || userSent;
 }
+
+export async function sendSingleUseCouponEmail({
+  recipientEmail,
+  coupon,
+}: {
+  recipientEmail: string;
+  coupon: {
+    code: string;
+    discount_type: string;
+    discount_value: number;
+    min_order_amount?: number;
+    expires_at?: string | null;
+    description?: string | null;
+  };
+}): Promise<boolean> {
+  const cleanEmail = recipientEmail.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) return false;
+
+  const siteUrl = getPublicSiteUrl();
+  const adminEmail = getAdminNotificationEmail();
+
+  let benefitTitle = "";
+  let benefitSubtitle = "";
+  let redeemStepsHtml = "";
+
+  if (coupon.discount_type === "free_shipping") {
+    benefitTitle = "🚚 Envío GRATIS en tu compra";
+    benefitSubtitle = "Válido por 1 único uso en toda la tienda Alyshop.";
+    redeemStepsHtml = `
+      <ol style="margin:0;padding-left:18px;color:#4b5563;font-size:13px;line-height:1.7;">
+        <li>Entra a <a href="${escapeHtml(siteUrl)}" style="color:#db2777;font-weight:700;text-decoration:none;">alyshopoficial.com</a> o a la app de Alyshop e inicia sesión con este correo.</li>
+        <li>Agrega tus productos favoritos al carrito y ve al finalizar compra (<strong>Checkout</strong>).</li>
+        <li>Ingresa tu código <strong>${escapeHtml(coupon.code)}</strong> en el campo de cupón y disfruta de tu envío gratis.</li>
+      </ol>
+    `;
+  } else if (coupon.discount_type === "wallet_credit") {
+    benefitTitle = `💳 ${formatCOP(coupon.discount_value)} de regalo en tu Monedero Virtual`;
+    benefitSubtitle = "Saldo real acumulable para usar en tus compras de Alyshop.";
+    redeemStepsHtml = `
+      <ol style="margin:0;padding-left:18px;color:#4b5563;font-size:13px;line-height:1.7;">
+        <li>Inicia sesión en <a href="${escapeHtml(siteUrl)}/mi-cuenta" style="color:#db2777;font-weight:700;text-decoration:none;">alyshopoficial.com/mi-cuenta</a> o abre el botón <strong>Billetera / Redimir</strong> en la parte superior.</li>
+        <li>Pega tu código <strong>${escapeHtml(coupon.code)}</strong> y presiona <strong>Redimir código</strong>.</li>
+        <li>¡Listo! Los <strong>${formatCOP(coupon.discount_value)}</strong> quedarán cargados inmediatamente en tu Monedero Virtual para descontarlos en tu próximo pedido.</li>
+      </ol>
+    `;
+  } else if (coupon.discount_type === "percent") {
+    benefitTitle = `✨ ${coupon.discount_value}% DE DESCUENTO exclusivo`;
+    benefitSubtitle = "Aplica una sola vez en tu próximo pedido en Alyshop.";
+    redeemStepsHtml = `
+      <ol style="margin:0;padding-left:18px;color:#4b5563;font-size:13px;line-height:1.7;">
+        <li>Inicia sesión en <a href="${escapeHtml(siteUrl)}" style="color:#db2777;font-weight:700;text-decoration:none;">alyshopoficial.com</a> o en nuestra app Android.</li>
+        <li>Elige tus productos favoritos y dirígete al carrito / Checkout.</li>
+        <li>Aplica el código <strong>${escapeHtml(coupon.code)}</strong> antes de confirmar tu pedido para obtener el ${coupon.discount_value}% de descuento.</li>
+      </ol>
+    `;
+  } else {
+    benefitTitle = `🎁 ${formatCOP(coupon.discount_value)} DE DESCUENTO en tu compra`;
+    benefitSubtitle = "Bono único y personal válido por una compra en Alyshop.";
+    redeemStepsHtml = `
+      <ol style="margin:0;padding-left:18px;color:#4b5563;font-size:13px;line-height:1.7;">
+        <li>Entra a <a href="${escapeHtml(siteUrl)}" style="color:#db2777;font-weight:700;text-decoration:none;">alyshopoficial.com</a> o a nuestra app Android e inicia sesión.</li>
+        <li>Agrega tus productos al carrito y abre el Checkout.</li>
+        <li>Ingresa tu código <strong>${escapeHtml(coupon.code)}</strong> para descontar ${formatCOP(coupon.discount_value)} al instante.</li>
+      </ol>
+    `;
+  }
+
+  const extraConditions: string[] = [
+    "Uso exclusivo: <strong>1 único uso</strong> (se desactiva automáticamente al redimirlo).",
+  ];
+  if (coupon.min_order_amount && coupon.min_order_amount > 0) {
+    extraConditions.push(`Compra mínima requerida: <strong>${formatCOP(coupon.min_order_amount)}</strong>.`);
+  }
+  if (coupon.expires_at) {
+    const expDate = new Date(coupon.expires_at).toLocaleDateString("es-CO", {
+      year: "numeric",
+      month: "long",
+      day: "numeric",
+    });
+    extraConditions.push(`Válido hasta: <strong>${escapeHtml(expDate)}</strong>.`);
+  }
+
+  const bodyHtml = `
+    <div style="background:linear-gradient(135deg,#fff1f7,#f5f3ff);border:1px solid #f5d0fe;border-radius:16px;padding:22px;text-align:center;margin-bottom:20px;">
+      <p style="margin:0 0 6px 0;font-size:12px;font-weight:700;letter-spacing:0.12em;text-transform:uppercase;color:#a21caf;">
+        Tu regalo exclusivo Alyshop
+      </p>
+      <p style="margin:0 0 6px 0;font-size:20px;font-weight:800;color:#111827;">
+        ${benefitTitle}
+      </p>
+      <p style="margin:0 0 16px 0;font-size:13px;color:#6b7280;">
+        ${benefitSubtitle}
+      </p>
+      <div style="display:inline-block;background:#ffffff;border:2px dashed #ec4899;border-radius:14px;padding:12px 24px;">
+        <span style="display:block;font-size:10px;font-weight:700;letter-spacing:0.14em;text-transform:uppercase;color:#9d174d;margin-bottom:4px;">
+          Código de un solo uso
+        </span>
+        <span style="font-family:monospace;font-size:24px;font-weight:900;letter-spacing:0.12em;color:#be185d;">
+          ${escapeHtml(coupon.code)}
+        </span>
+      </div>
+      ${
+        coupon.description
+          ? `<p style="margin:14px 0 0 0;font-size:12px;color:#6b7280;font-style:italic;">"${escapeHtml(coupon.description)}"</p>`
+          : ""
+      }
+    </div>
+
+    <div style="background:#ffffff;border:1px solid #f3e8ff;border-radius:14px;padding:18px;margin-bottom:16px;">
+      <h2 style="margin:0 0 10px 0;font-size:14px;font-weight:800;color:#1f2937;">
+        ¿Cómo redimir tu cupón?
+      </h2>
+      ${redeemStepsHtml}
+    </div>
+
+    <div style="background:#fdf4ff;border-left:4px solid #d946ef;border-radius:10px;padding:12px 14px;font-size:12px;color:#4a044e;">
+      <p style="margin:0 0 6px 0;font-weight:700;">Condiciones de uso:</p>
+      <ul style="margin:0;padding-left:16px;line-height:1.6;">
+        ${extraConditions.map((line) => `<li>${line}</li>`).join("")}
+      </ul>
+    </div>
+  `;
+
+  return sendEmailSafe({
+    to: cleanEmail,
+    replyTo: adminEmail,
+    subject: `🎁 ¡Tienes un cupón exclusivo de Alyshop! Código: ${coupon.code}`,
+    html: renderEmailShell({
+      badge: "Cupón Exclusivo",
+      title: "¡Un regalo especial te espera en Alyshop! 💖",
+      intro:
+        "Hemos generado este cupón personal de un solo uso especialmente para ti. Aprovéchalo en papelería kawaii, cosméticos, perfumes y mucho más.",
+      bodyHtml,
+      ctaLabel:
+        coupon.discount_type === "wallet_credit"
+          ? "Redimir en mi Billetera Virtual"
+          : "Ir a comprar en Alyshop",
+      ctaUrl: coupon.discount_type === "wallet_credit" ? `${siteUrl}/mi-cuenta` : siteUrl,
+    }),
+  });
+}

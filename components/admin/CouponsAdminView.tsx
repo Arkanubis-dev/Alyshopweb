@@ -18,6 +18,7 @@ import {
   Copy,
   Check,
   Mail,
+  Send,
   ShieldCheck,
 } from "lucide-react";
 import {
@@ -31,6 +32,7 @@ import {
   deleteCouponAction,
   generateSingleUseCouponsAction,
   saveFlashDealsConfigAction,
+  sendCouponByEmailAction,
   toggleCouponAction,
 } from "@/app/actions/coupons";
 import { formatCOP } from "@/lib/utils";
@@ -59,12 +61,18 @@ export function CouponsAdminView({
   const [genWalletAmount, setGenWalletAmount] = useState("10000");
   const [genQty, setGenQty] = useState("1");
   const [genIntendedEmail, setGenIntendedEmail] = useState("");
+  const [genSendEmail, setGenSendEmail] = useState(true);
   const [genMinOrder, setGenMinOrder] = useState("0");
   const [genExpiresAt, setGenExpiresAt] = useState("");
   const [genDescription, setGenDescription] = useState("");
   const [generating, setGenerating] = useState(false);
   const [justGenerated, setJustGenerated] = useState<Coupon[]>([]);
   const [copiedId, setCopiedId] = useState<string | null>(null);
+  const [emailTargetId, setEmailTargetId] = useState<string | null>(null);
+  const [resendEmailInput, setResendEmailInput] = useState("");
+  const [sendingCouponEmailId, setSendingCouponEmailId] = useState<string | null>(
+    null
+  );
 
   // Filtro lista de cupones
   const [listFilter, setListFilter] = useState<
@@ -130,11 +138,15 @@ export function CouponsAdminView({
           ? Number(genWalletAmount) || 0
           : Number(genValue) || 0;
 
+    const intendedClean = genIntendedEmail.trim();
+    const qtyNum = Number(genQty) || 1;
+
     const res = await generateSingleUseCouponsAction({
       discount_type: genType,
       discount_value: effectiveValue,
-      quantity: Number(genQty) || 1,
-      intended_email: genIntendedEmail || undefined,
+      quantity: qtyNum,
+      intended_email: intendedClean || undefined,
+      send_email: genSendEmail,
       min_order_amount: Number(genMinOrder) || 0,
       expires_at: genExpiresAt || undefined,
       description: genDescription || undefined,
@@ -145,10 +157,22 @@ export function CouponsAdminView({
       setJustGenerated(res.coupons);
       setGenIntendedEmail("");
       setGenDescription("");
-      setFeedback({
-        type: "ok",
-        text: `¡Listo! Se generaron ${res.coupons.length} cupón(es) de un solo uso. Cópialo y envíalo por correo manualmente.`,
-      });
+      if (res.emailSent && res.sentTo) {
+        setFeedback({
+          type: "ok",
+          text: `¡Listo! Cupón ${res.coupons[0].code} generado y enviado automáticamente a ${res.sentTo} con la plantilla de Alyshop.`,
+        });
+      } else if (intendedClean && genSendEmail && qtyNum === 1) {
+        setFeedback({
+          type: "error",
+          text: `Cupón ${res.coupons[0].code} creado, pero falló el envío automático de correo. Puedes reintentar o copiar el texto abajo.`,
+        });
+      } else {
+        setFeedback({
+          type: "ok",
+          text: `¡Listo! Se generaron ${res.coupons.length} cupón(es) de un solo uso.`,
+        });
+      }
     } else {
       setFeedback({
         type: "error",
@@ -156,6 +180,46 @@ export function CouponsAdminView({
       });
     }
     setGenerating(false);
+  };
+
+  const handleSendCouponEmail = async (coupon: Coupon, recipient: string) => {
+    const cleanEmail = recipient.trim().toLowerCase();
+    if (!cleanEmail || !cleanEmail.includes("@")) {
+      setFeedback({
+        type: "error",
+        text: "Ingresa un Gmail válido antes de enviar el cupón.",
+      });
+      return;
+    }
+
+    setSendingCouponEmailId(coupon.id);
+    setFeedback(null);
+    const res = await sendCouponByEmailAction(coupon.id, cleanEmail);
+    setSendingCouponEmailId(null);
+
+    if (res.success && res.sentTo) {
+      setCoupons((prev) =>
+        prev.map((item) =>
+          item.id === coupon.id ? { ...item, intended_email: res.sentTo } : item
+        )
+      );
+      setJustGenerated((prev) =>
+        prev.map((item) =>
+          item.id === coupon.id ? { ...item, intended_email: res.sentTo } : item
+        )
+      );
+      setEmailTargetId(null);
+      setResendEmailInput("");
+      setFeedback({
+        type: "ok",
+        text: `¡Correo enviado! El cupón ${coupon.code} fue enviado a ${res.sentTo} con la plantilla oficial de Alyshop.`,
+      });
+    } else {
+      setFeedback({
+        type: "error",
+        text: res.error || "No se pudo enviar el cupón por correo.",
+      });
+    }
   };
 
   const handleCreateCoupon = async (e: React.FormEvent) => {
@@ -476,13 +540,13 @@ export function CouponsAdminView({
 
             <div className="space-y-1">
               <label className="font-bold text-[#2E2A3B]">
-                Para enviar a (nota Gmail)
+                Gmail del cliente (envío automático)
               </label>
               <input
                 type="email"
                 value={genIntendedEmail}
                 onChange={(e) => setGenIntendedEmail(e.target.value)}
-                placeholder="opcional@gmail.com"
+                placeholder="cliente@gmail.com"
                 className="w-full p-2.5 rounded-xl bg-white border border-[#E6DCEB]"
               />
             </div>
@@ -528,18 +592,45 @@ export function CouponsAdminView({
             </div>
           </div>
 
-          <button
-            type="submit"
-            disabled={generating}
-            className="px-6 py-3 rounded-2xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
-          >
-            {generating ? (
-              <Loader2 className="w-4 h-4 animate-spin" />
-            ) : (
-              <Sparkles className="w-4 h-4 text-[#F472A8]" />
-            )}
-            <span>Generar código único listo para enviar</span>
-          </button>
+          {(Number(genQty) || 1) === 1 && (
+            <label className="inline-flex items-center gap-2 text-xs font-semibold text-[#5E546E] cursor-pointer select-none">
+              <input
+                type="checkbox"
+                checked={genSendEmail}
+                onChange={(e) => setGenSendEmail(e.target.checked)}
+                className="w-4 h-4 accent-[#6D4BB8] rounded"
+              />
+              <span>
+                Enviar automáticamente por correo con la plantilla oficial de
+                Alyshop cuando ingrese un Gmail
+              </span>
+            </label>
+          )}
+
+          <div>
+            <button
+              type="submit"
+              disabled={generating}
+              className="px-6 py-3 rounded-2xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs sm:text-sm font-extrabold inline-flex items-center gap-2 cursor-pointer shadow-xs disabled:opacity-60"
+            >
+              {generating ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : genIntendedEmail.trim() &&
+                genSendEmail &&
+                (Number(genQty) || 1) === 1 ? (
+                <Send className="w-4 h-4 text-[#F472A8]" />
+              ) : (
+                <Sparkles className="w-4 h-4 text-[#F472A8]" />
+              )}
+              <span>
+                {genIntendedEmail.trim() &&
+                genSendEmail &&
+                (Number(genQty) || 1) === 1
+                  ? "Generar y enviar cupón por correo"
+                  : "Generar código único"}
+              </span>
+            </button>
+          </div>
         </form>
 
         {/* Códigos recién generados */}
@@ -576,7 +667,7 @@ export function CouponsAdminView({
                       </span>
                     )}
                   </div>
-                  <div className="flex items-center gap-2">
+                  <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => copyText(c.code, `code-${c.id}`)}
@@ -589,6 +680,23 @@ export function CouponsAdminView({
                       )}
                       <span>Copiar código</span>
                     </button>
+                    {c.intended_email && (
+                      <button
+                        type="button"
+                        disabled={sendingCouponEmailId === c.id}
+                        onClick={() =>
+                          handleSendCouponEmail(c, c.intended_email!)
+                        }
+                        className="px-3 py-1.5 rounded-xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white font-bold inline-flex items-center gap-1 cursor-pointer disabled:opacity-60"
+                      >
+                        {sendingCouponEmailId === c.id ? (
+                          <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                        ) : (
+                          <Send className="w-3.5 h-3.5" />
+                        )}
+                        <span>Reenviar correo</span>
+                      </button>
+                    )}
                     <button
                       type="button"
                       onClick={() =>
@@ -871,18 +979,35 @@ export function CouponsAdminView({
 
                     <div className="flex items-center gap-1.5 shrink-0">
                       {!isRedeemed && c.is_active && (
-                        <button
-                          type="button"
-                          onClick={() => copyText(c.code, `row-${c.id}`)}
-                          className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-[#6D4BB8] hover:bg-[#EEEAFB] cursor-pointer"
-                          title="Copiar código"
-                        >
-                          {copiedId === `row-${c.id}` ? (
-                            <Check className="w-4 h-4 text-emerald-600" />
-                          ) : (
-                            <Copy className="w-4 h-4" />
-                          )}
-                        </button>
+                        <>
+                          <button
+                            type="button"
+                            onClick={() => {
+                              if (emailTargetId === c.id) {
+                                setEmailTargetId(null);
+                              } else {
+                                setEmailTargetId(c.id);
+                                setResendEmailInput(c.intended_email || "");
+                              }
+                            }}
+                            className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-[#EC4899] hover:bg-[#FCE4EF] cursor-pointer"
+                            title="Enviar o reenviar cupón por correo"
+                          >
+                            <Mail className="w-4 h-4" />
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => copyText(c.code, `row-${c.id}`)}
+                            className="p-2 rounded-xl bg-white border border-[#F0E8F2] text-[#6D4BB8] hover:bg-[#EEEAFB] cursor-pointer"
+                            title="Copiar código"
+                          >
+                            {copiedId === `row-${c.id}` ? (
+                              <Check className="w-4 h-4 text-emerald-600" />
+                            ) : (
+                              <Copy className="w-4 h-4" />
+                            )}
+                          </button>
+                        </>
                       )}
                       {!isRedeemed && (
                         <button
@@ -903,6 +1028,40 @@ export function CouponsAdminView({
                         <Trash2 className="w-4 h-4" />
                       </button>
                     </div>
+
+                    {emailTargetId === c.id && !isRedeemed && c.is_active && (
+                      <div className="w-full pt-2.5 mt-1 border-t border-[#F0E8F2] flex flex-wrap items-center gap-2">
+                        <input
+                          type="email"
+                          value={resendEmailInput}
+                          onChange={(e) => setResendEmailInput(e.target.value)}
+                          placeholder="cliente@gmail.com"
+                          className="flex-1 min-w-[200px] text-xs p-2 rounded-xl bg-white border border-[#E6DCEB]"
+                        />
+                        <button
+                          type="button"
+                          disabled={sendingCouponEmailId === c.id}
+                          onClick={() =>
+                            handleSendCouponEmail(c, resendEmailInput)
+                          }
+                          className="px-3.5 py-2 rounded-xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+                        >
+                          {sendingCouponEmailId === c.id ? (
+                            <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                          ) : (
+                            <Send className="w-3.5 h-3.5" />
+                          )}
+                          <span>Enviar plantilla por correo</span>
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEmailTargetId(null)}
+                          className="px-2.5 py-2 rounded-xl text-xs font-bold text-[#7A7590] hover:bg-white cursor-pointer"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    )}
                   </div>
                 );
               })}
