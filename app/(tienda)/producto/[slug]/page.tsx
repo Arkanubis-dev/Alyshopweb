@@ -7,6 +7,8 @@ import {
   getStoreSettings,
 } from "@/lib/supabase/queries";
 import { ProductDetailView } from "@/components/tienda/ProductDetailView";
+import { getProductReviewsAction } from "@/app/actions/reviews";
+import { FREE_SHIPPING_THRESHOLD } from "@/lib/promotions";
 import { formatCOP } from "@/lib/utils";
 import { getPublicSiteUrl } from "@/lib/site-url";
 
@@ -79,10 +81,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
     notFound();
   }
 
-  const [relatedProducts, settings, categories] = await Promise.all([
+  const [relatedProducts, settings, categories, reviewsData] = await Promise.all([
     getRelatedProducts(product.category_id, product.id, 4),
     getStoreSettings(),
     getCategories(),
+    getProductReviewsAction(product.id),
   ]);
 
   const categorySlug =
@@ -97,8 +100,50 @@ export default async function ProductPage({ params }: ProductPageProps) {
     .map((url) => (url.startsWith("http") ? url : `${baseUrl}${url}`));
 
   const priceValidUntil = `${new Date().getFullYear() + 1}-12-31`;
+  const parsedCreatedAt = product.created_at ? new Date(product.created_at) : null;
+  const validFrom =
+    parsedCreatedAt && !Number.isNaN(parsedCreatedAt.getTime())
+      ? parsedCreatedAt.toISOString().split("T")[0]
+      : `${new Date().getFullYear()}-01-01`;
 
-  // Product JSON-LD structured data for Google Rich Snippets
+  const configuredShippingCost = Number(settings?.shipping?.default_cost);
+  const shippingRateValue =
+    product.price >= FREE_SHIPPING_THRESHOLD
+      ? 0
+      : Number.isFinite(configuredShippingCost) && configuredShippingCost > 0
+        ? configuredShippingCost
+        : 12000;
+
+  const effectiveRatingCount =
+    reviewsData.count > 0 ? reviewsData.count : product.rating_count;
+  const effectiveRatingAvg =
+    reviewsData.count > 0 ? reviewsData.avg : product.rating_avg;
+
+  const schemaReviews = reviewsData.reviews
+    .filter((r) => Boolean(r.comment && r.comment.trim()))
+    .slice(0, 5)
+    .map((r) => {
+      const reviewDate = r.created_at ? new Date(r.created_at) : null;
+      return {
+        "@type": "Review",
+        author: {
+          "@type": "Person",
+          name: r.customer_name || "Cliente alyshop",
+        },
+        ...(reviewDate && !Number.isNaN(reviewDate.getTime())
+          ? { datePublished: reviewDate.toISOString().split("T")[0] }
+          : {}),
+        reviewBody: r.comment.trim(),
+        reviewRating: {
+          "@type": "Rating",
+          ratingValue: r.rating,
+          bestRating: 5,
+          worstRating: 1,
+        },
+      };
+    });
+
+  // Product JSON-LD structured data for Google Rich Snippets & Merchant Listings
   const jsonLdProduct = {
     "@context": "https://schema.org",
     "@type": "Product",
@@ -118,6 +163,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
       url: `${baseUrl}/producto/${product.slug}`,
       priceCurrency: "COP",
       price: product.price,
+      validFrom,
       priceValidUntil,
       itemCondition: "https://schema.org/NewCondition",
       availability:
@@ -126,6 +172,11 @@ export default async function ProductPage({ params }: ProductPageProps) {
           : "https://schema.org/OutOfStock",
       shippingDetails: {
         "@type": "OfferShippingDetails",
+        shippingRate: {
+          "@type": "MonetaryAmount",
+          value: shippingRateValue,
+          currency: "COP",
+        },
         shippingDestination: {
           "@type": "DefinedRegion",
           addressCountry: "CO",
@@ -152,6 +203,7 @@ export default async function ProductPage({ params }: ProductPageProps) {
         returnPolicyCategory: "https://schema.org/MerchantReturnFiniteReturnWindow",
         merchantReturnDays: 30,
         returnMethod: "https://schema.org/ReturnByMail",
+        returnFees: "https://schema.org/ReturnFeesCustomerResponsibility",
         merchantReturnLink: `${baseUrl}/devoluciones`,
       },
       seller: {
@@ -160,15 +212,18 @@ export default async function ProductPage({ params }: ProductPageProps) {
         url: baseUrl,
       },
     },
-    ...(product.rating_count > 0 && product.rating_avg > 0
+    ...(effectiveRatingCount > 0 && effectiveRatingAvg > 0
       ? {
           aggregateRating: {
             "@type": "AggregateRating",
-            ratingValue: Number(product.rating_avg).toFixed(1),
-            reviewCount: product.rating_count,
+            ratingValue: Number(effectiveRatingAvg).toFixed(1),
+            reviewCount: effectiveRatingCount,
+            bestRating: 5,
+            worstRating: 1,
           },
         }
       : {}),
+    ...(schemaReviews.length > 0 ? { review: schemaReviews } : {}),
   };
 
   const jsonLdBreadcrumb = {
