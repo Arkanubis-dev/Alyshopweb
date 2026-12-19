@@ -32,31 +32,42 @@ export async function getAdminShellDataAction(): Promise<AdminShellData> {
   if (!admin) return empty;
 
   try {
-    const [ordersRes, productsRes, cartsRes, reviewsRes, betaRes, customersRes] =
-      await Promise.all([
-        admin
-          .from("orders")
-          .select("id, code, customer_name, customer_phone, total, status")
-          .order("created_at", { ascending: false })
-          .limit(80),
-        admin
-          .from("products")
-          .select("id, name, sku, stock, low_stock_threshold, price")
-          .order("name", { ascending: true })
-          .limit(200),
-        admin
-          .from("abandoned_carts")
-          .select("id", { count: "exact", head: true })
-          .eq("recovered", false)
-          .gt("subtotal", 0),
-        admin.from("product_reviews").select("id, is_approved").limit(200),
-        admin.from("beta_testers").select("id").limit(200),
-        admin
-          .from("customers")
-          .select("id, name, id_number, phone, email")
-          .order("created_at", { ascending: false })
-          .limit(120),
-      ]);
+    const [
+      ordersRes,
+      pendingOrdersRes,
+      productsRes,
+      cartsRes,
+      reviewsRes,
+      betaRes,
+      customersRes,
+    ] = await Promise.all([
+      admin
+        .from("orders")
+        .select("id, code, customer_name, customer_phone, total, status")
+        .order("created_at", { ascending: false })
+        .limit(80),
+      admin
+        .from("orders")
+        .select("id", { count: "exact", head: true })
+        .eq("status", "pendiente"),
+      admin
+        .from("products")
+        .select("id, name, sku, stock, low_stock_threshold, price")
+        .order("name", { ascending: true })
+        .limit(200),
+      admin
+        .from("abandoned_carts")
+        .select("id", { count: "exact", head: true })
+        .eq("recovered", false)
+        .gt("subtotal", 0),
+      admin.from("product_reviews").select("id, is_approved").limit(200),
+      admin.from("beta_testers").select("id").limit(200),
+      admin
+        .from("customers")
+        .select("id, name, id_number, phone, email")
+        .order("created_at", { ascending: false })
+        .limit(120),
+    ]);
 
     const orders = (ordersRes.data || []) as Array<{
       id: string;
@@ -76,7 +87,9 @@ export async function getAdminShellDataAction(): Promise<AdminShellData> {
       price: number;
     }>;
 
-    const pendingOrders = orders.filter((o) => o.status === "pendiente").length;
+    const pendingOrders =
+      pendingOrdersRes.count ??
+      orders.filter((o) => o.status === "pendiente").length;
     const lowStockCount = products.filter(
       (p) => Number(p.stock) <= Number(p.low_stock_threshold ?? 3)
     ).length;

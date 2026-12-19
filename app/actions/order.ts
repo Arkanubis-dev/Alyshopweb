@@ -530,6 +530,7 @@ export async function createOrderAction(
           revalidatePath("/admin/pedidos");
           revalidatePath("/admin/clientes");
           revalidatePath("/admin/cupones");
+          revalidatePath("/admin", "layout");
           revalidatePath("/admin");
           revalidatePath("/mi-cuenta");
           revalidatePath(`/pedido/${orderCode}`);
@@ -649,6 +650,7 @@ export async function createOrderAction(
     try {
       revalidatePath("/admin/pedidos");
       revalidatePath("/admin/clientes");
+      revalidatePath("/admin", "layout");
       revalidatePath("/admin");
       revalidatePath(`/pedido/${orderCode}`);
       revalidatePath("/");

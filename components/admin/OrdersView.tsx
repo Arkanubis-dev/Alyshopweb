@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { AdminPagination, PageSizeOption } from "./AdminPagination";
 import { WhatsAppIcon } from "@/components/tienda/WhatsAppIcon";
 import {
@@ -67,7 +68,14 @@ interface EditableItem {
 }
 
 export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
+  const router = useRouter();
   const [orders, setOrders] = useState<Order[]>(initialOrders);
+  const [prevInitialOrders, setPrevInitialOrders] = useState<Order[]>(initialOrders);
+
+  if (initialOrders !== prevInitialOrders) {
+    setPrevInitialOrders(initialOrders);
+    setOrders(initialOrders);
+  }
   const [search, setSearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<string>("todos");
 
@@ -209,6 +217,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
           handleOpenEdit(updatedOrig);
         }
         setSplitModalOrder(null);
+        router.refresh();
       } else {
         showToast(res.error || "Error al transferir productos", "error");
       }
@@ -232,6 +241,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
         if (editingOrder && editingOrder.id === updated.id) {
           handleOpenEdit(updated);
         }
+        router.refresh();
       } else {
         showToast(res.error || "No se pudo deshacer la transferencia", "error");
       }
@@ -483,6 +493,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
           setEditingInternalNotes(updated.internal_notes || "");
         }
         setEditingOrder(null);
+        router.refresh();
       } else {
         showToast(res.error || "Error al actualizar el pedido", "error");
       }
@@ -505,6 +516,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
           setSelectedOrder(null);
         }
         setOrderToDelete(null);
+        router.refresh();
       } else {
         showToast(res.error || "Error al eliminar el pedido", "error");
       }
@@ -617,6 +629,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
         setOrders((prev) => [newOrder, ...prev]);
         setIsCreateModalOpen(false);
         handleOpenDetail(newOrder);
+        router.refresh();
       } else {
         showToast(res.error || "Error al crear el pedido", "error");
       }
@@ -638,6 +651,7 @@ export function OrdersView({ initialOrders, products = [] }: OrdersViewProps) {
         setOrders((prev) =>
           prev.map((o) => (o.id === selectedOrder.id ? { ...o, status: newStatus } : o))
         );
+        router.refresh();
       } else {
         showToast(res.error || "No se pudo actualizar el estado", "error");
       }

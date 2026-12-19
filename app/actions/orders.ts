@@ -223,6 +223,7 @@ export async function updateOrderStatusAction(
 
     revalidatePath("/admin/pedidos");
     revalidatePath("/admin/inventario");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true };
   } catch (err: any) {
@@ -430,6 +431,7 @@ export async function updateFullOrderAction(
 
     revalidatePath("/admin/pedidos");
     revalidatePath(`/pedido/${order.code}`);
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true, order: updatedOrder };
   } catch (err: any) {
@@ -449,15 +451,31 @@ export async function deleteOrderAction(
     const order = orders.find((o) => o.id === orderId || o.code === orderId);
 
     const supabase = createAdminClient();
-    if (supabase && order) {
-      const targetId = order.id || orderId;
+    if (supabase) {
+      const targetId = order?.id || orderId;
       const isUUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(targetId);
 
       if (isUUID) {
-        await supabase.from("order_items").delete().eq("order_id", targetId);
-        await supabase.from("orders").delete().eq("id", targetId);
-      } else if (order.code) {
-        await supabase.from("orders").delete().eq("code", order.code);
+        const { error: itemsErr } = await supabase
+          .from("order_items")
+          .delete()
+          .eq("order_id", targetId);
+        if (itemsErr) throw itemsErr;
+
+        const { error: orderErr } = await supabase
+          .from("orders")
+          .delete()
+          .eq("id", targetId);
+        if (orderErr) throw orderErr;
+      } else {
+        const targetCode = order?.code || orderId;
+        if (targetCode) {
+          const { error: codeErr } = await supabase
+            .from("orders")
+            .delete()
+            .eq("code", targetCode);
+          if (codeErr) throw codeErr;
+        }
       }
     }
 
@@ -484,6 +502,7 @@ export async function deleteOrderAction(
     });
 
     revalidatePath("/admin/pedidos");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     return { success: true };
   } catch (err: any) {
@@ -727,6 +746,7 @@ export async function createManualOrderAction(
     await sendNewOrderEmails(createdOrder);
 
     revalidatePath("/admin/pedidos");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     revalidatePath(`/pedido/${nextCode}`);
     revalidatePath("/");
@@ -1047,6 +1067,7 @@ export async function splitOrderAction(
     saveFallbackOrder(createdNewOrder);
 
     revalidatePath("/admin/pedidos");
+    revalidatePath("/admin", "layout");
     revalidatePath("/admin");
     revalidatePath(`/pedido/${originalOrder.code}`);
     revalidatePath(`/pedido/${nextCode}`);
