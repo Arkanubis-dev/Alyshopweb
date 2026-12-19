@@ -198,12 +198,17 @@ export async function sendFcmNotificationsBatch(
               };
             };
             const fcmCode = errBody.error?.details?.[0]?.errorCode || errBody.error?.status;
+            const errMsg = errBody.error?.message || "";
             if (!firstError) {
-              firstError = errBody.error?.message
-                ? `${fcmCode || res.status}: ${errBody.error.message}`
+              firstError = errMsg
+                ? `${fcmCode || res.status}: ${errMsg}`
                 : `HTTP ${res.status}`;
             }
-            if (fcmCode === "UNREGISTERED" || fcmCode === "INVALID_ARGUMENT") {
+            const isBadRegistrationToken =
+              fcmCode === "UNREGISTERED" ||
+              (fcmCode === "INVALID_ARGUMENT" &&
+                errMsg.toLowerCase().includes("registration token"));
+            if (isBadRegistrationToken) {
               invalidTokens.push(deviceToken);
             }
           }

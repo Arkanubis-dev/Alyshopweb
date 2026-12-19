@@ -49,8 +49,8 @@ const sendPromoSchema = z.object({
     .trim()
     .optional()
     .refine(
-      (val) => !val || val.startsWith("https://") || val.startsWith("http://"),
-      "La URL de imagen debe empezar con https://"
+      (val) => !val || val.startsWith("https://"),
+      "La URL de imagen para notificaciones push debe empezar con https://"
     ),
 });
 
