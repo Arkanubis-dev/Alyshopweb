@@ -11,12 +11,16 @@ import {
   CheckCircle2,
   Clock,
   Mail,
+  Send,
+  Loader2,
   AlertCircle,
   X,
 } from "lucide-react";
 import { BetaTesterRecord } from "@/types";
 import {
+  BetaUpdateAudience,
   deleteBetaTesterAction,
+  sendBetaAppUpdateEmailsAction,
   updateBetaTesterStatusAction,
 } from "@/app/actions/beta-testers";
 
@@ -39,6 +43,18 @@ export function BetaTestersAdminView({
   const [toast, setToast] = useState<{ type: "ok" | "error"; text: string } | null>(
     null
   );
+
+  // Modal de aviso de actualización por correo
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [updateAudience, setUpdateAudience] = useState<BetaUpdateAudience>(
+    "downloaded_and_invited"
+  );
+  const [updateVersion, setUpdateVersion] = useState("v1.3.0");
+  const [updateMessage, setUpdateMessage] = useState(
+    "Ya está disponible una nueva actualización de la app Alyshop en Google Play con notificaciones con foto del producto, sesión guardada y mejoras de velocidad."
+  );
+  const [testEmail, setTestEmail] = useState("");
+  const [sendingUpdate, setSendingUpdate] = useState(false);
 
   const showToast = (text: string, type: "ok" | "error" = "ok") => {
     setToast({ type, text });
@@ -161,6 +177,31 @@ export function BetaTestersAdminView({
     URL.revokeObjectURL(url);
   };
 
+  const handleSendUpdateEmails = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setSendingUpdate(true);
+    const res = await sendBetaAppUpdateEmailsAction({
+      audience: updateAudience,
+      versionLabel: updateVersion,
+      customMessage: updateMessage,
+      testEmail: updateAudience === "test_single" ? testEmail : undefined,
+    });
+    setSendingUpdate(false);
+
+    if (res.success) {
+      showToast(
+        `¡Correos enviados! ${res.sentCount || 0} de ${res.totalRecipients || 0} entregados${
+          res.failedCount ? ` (${res.failedCount} fallidos)` : ""
+        }.`
+      );
+      if (updateAudience !== "test_single") {
+        setUpdateModalOpen(false);
+      }
+    } else {
+      showToast(res.error || "No se pudieron enviar los correos", "error");
+    }
+  };
+
   return (
     <div className="space-y-6">
       {toast && (
@@ -192,6 +233,15 @@ export function BetaTestersAdminView({
         </div>
 
         <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => setUpdateModalOpen(true)}
+            className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-linear-to-r from-[#6D4BB8] to-[#F472A8] hover:opacity-95 text-white text-xs font-extrabold cursor-pointer shadow-xs"
+          >
+            <Send className="w-3.5 h-3.5" />
+            <span>Enviar aviso de actualización</span>
+          </button>
+
           <button
             type="button"
             onClick={() => handleCopyEmails(true)}
@@ -405,6 +455,175 @@ export function BetaTestersAdminView({
           </table>
         </div>
       </div>
+
+      {/* Modal para enviar correo de actualización */}
+      {updateModalOpen && (
+        <div className="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <form
+            onSubmit={handleSendUpdateEmails}
+            className="w-full max-w-lg bg-white rounded-3xl border border-[#F0E8F2] shadow-2xl p-5 sm:p-6 space-y-4"
+          >
+            <div className="flex items-start justify-between gap-3 pb-2 border-b border-[#F5EDF7]">
+              <div>
+                <h2 className="text-base sm:text-lg font-black text-[#2E2A3B] flex items-center gap-2">
+                  <Send className="w-4 h-4 text-[#F472A8]" />
+                  <span>Enviar aviso para actualizar la App</span>
+                </h2>
+                <p className="text-[11px] sm:text-xs text-[#7A7590] mt-0.5">
+                  Envía la plantilla Alyshop con los enlaces de Google Play (Android y Web) para que toquen <strong>Actualizar</strong>.
+                </p>
+              </div>
+              <button
+                type="button"
+                onClick={() => setUpdateModalOpen(false)}
+                className="p-1.5 rounded-xl text-[#7A7590] hover:bg-[#FAF5FB] cursor-pointer"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+
+            <div className="space-y-2 text-xs">
+              <label className="font-bold text-[#2E2A3B] block">
+                ¿A quién enviar este correo?
+              </label>
+              <div className="grid grid-cols-1 gap-2">
+                <label
+                  className={`p-3 rounded-2xl border cursor-pointer flex items-start gap-2.5 ${
+                    updateAudience === "downloaded_and_invited"
+                      ? "bg-[#FAF5FB] border-[#6D4BB8]"
+                      : "bg-white border-[#F0E8F2]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="audience"
+                    checked={updateAudience === "downloaded_and_invited"}
+                    onChange={() => setUpdateAudience("downloaded_and_invited")}
+                    className="mt-0.5 accent-[#6D4BB8]"
+                  />
+                  <div>
+                    <p className="font-extrabold text-[#2E2A3B]">
+                      Invitados / Activos + App instalada (Recomendado)
+                    </p>
+                    <p className="text-[11px] text-[#7A7590]">
+                      Envía a quienes ya marcaste como Invitado/Activo ({counts.invitado + counts.activo}) más los correos con la app abierta en su celular.
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  className={`p-3 rounded-2xl border cursor-pointer flex items-start gap-2.5 ${
+                    updateAudience === "all_testers"
+                      ? "bg-[#FAF5FB] border-[#6D4BB8]"
+                      : "bg-white border-[#F0E8F2]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="audience"
+                    checked={updateAudience === "all_testers"}
+                    onChange={() => setUpdateAudience("all_testers")}
+                    className="mt-0.5 accent-[#6D4BB8]"
+                  />
+                  <div>
+                    <p className="font-extrabold text-[#2E2A3B]">
+                      Todos los inscritos ({counts.total}) + App instalada
+                    </p>
+                    <p className="text-[11px] text-[#7A7590]">
+                      Envía a todos los registros de Beta Testers sin importar su estado (sin duplicados).
+                    </p>
+                  </div>
+                </label>
+
+                <label
+                  className={`p-3 rounded-2xl border cursor-pointer flex items-start gap-2.5 ${
+                    updateAudience === "test_single"
+                      ? "bg-[#FAF5FB] border-[#6D4BB8]"
+                      : "bg-white border-[#F0E8F2]"
+                  }`}
+                >
+                  <input
+                    type="radio"
+                    name="audience"
+                    checked={updateAudience === "test_single"}
+                    onChange={() => setUpdateAudience("test_single")}
+                    className="mt-0.5 accent-[#6D4BB8]"
+                  />
+                  <div className="flex-1">
+                    <p className="font-extrabold text-[#2E2A3B]">
+                      Enviar prueba a un solo correo primero
+                    </p>
+                    {updateAudience === "test_single" && (
+                      <input
+                        type="email"
+                        required
+                        value={testEmail}
+                        onChange={(e) => setTestEmail(e.target.value)}
+                        placeholder="tucorreo@gmail.com"
+                        className="mt-2 w-full p-2 rounded-xl bg-white border border-[#E6DCEB] text-xs"
+                      />
+                    )}
+                  </div>
+                </label>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 text-xs">
+              <div className="space-y-1">
+                <label className="font-bold text-[#2E2A3B]">Versión</label>
+                <input
+                  type="text"
+                  required
+                  value={updateVersion}
+                  onChange={(e) => setUpdateVersion(e.target.value)}
+                  placeholder="v1.3.0"
+                  className="w-full p-2.5 rounded-xl bg-[#FAF5FB] border border-[#E6DCEB] font-bold"
+                />
+              </div>
+              <div className="sm:col-span-2 space-y-1">
+                <label className="font-bold text-[#2E2A3B]">
+                  Mensaje de novedades
+                </label>
+                <textarea
+                  rows={3}
+                  required
+                  value={updateMessage}
+                  onChange={(e) => setUpdateMessage(e.target.value)}
+                  className="w-full p-2.5 rounded-xl bg-[#FAF5FB] border border-[#E6DCEB]"
+                />
+              </div>
+            </div>
+
+            <div className="flex items-center justify-end gap-2 pt-2 border-t border-[#F5EDF7]">
+              <button
+                type="button"
+                onClick={() => setUpdateModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-bold text-[#7A7590] hover:bg-[#FAF5FB] cursor-pointer"
+              >
+                Cancelar
+              </button>
+              <button
+                type="submit"
+                disabled={sendingUpdate}
+                className="px-5 py-2.5 rounded-xl bg-[#6D4BB8] hover:bg-[#5837A3] text-white text-xs font-extrabold inline-flex items-center gap-1.5 cursor-pointer disabled:opacity-60"
+              >
+                {sendingUpdate ? (
+                  <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                ) : (
+                  <Send className="w-3.5 h-3.5 text-[#F472A8]" />
+                )}
+                <span>
+                  {sendingUpdate
+                    ? "Enviando..."
+                    : updateAudience === "test_single"
+                      ? "Enviar correo de prueba"
+                      : "Enviar aviso a usuarios"}
+                </span>
+              </button>
+            </div>
+          </form>
+        </div>
+      )}
     </div>
   );
 }

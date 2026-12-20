@@ -900,3 +900,74 @@ export async function sendSingleUseCouponEmail({
     }),
   });
 }
+
+export async function sendBetaAppUpdateEmail(input: {
+  name?: string;
+  email: string;
+  versionLabel?: string;
+  customMessage?: string;
+}): Promise<boolean> {
+  const cleanEmail = input.email.trim().toLowerCase();
+  if (!cleanEmail || !cleanEmail.includes("@")) return false;
+
+  const adminEmail = getAdminNotificationEmail();
+  const friendlyName = input.name?.trim() || "Cliente Alyshop";
+  const versionText = input.versionLabel?.trim() || "v1.3.0";
+  const messageText =
+    input.customMessage?.trim() ||
+    "Ya está disponible una nueva actualización de la app Alyshop en Google Play con mejoras importantes: notificaciones push con foto del producto, sesión guardada y navegación más rápida.";
+
+  const bodyHtml = `
+  <div style="background-color:#FFF5F9;border:1px solid #F7D6E6;border-radius:16px;padding:18px;font-size:13px;line-height:1.7;color:#2E2A3B;">
+    <p style="margin:0 0 8px 0;font-size:15px;color:#31104C;">
+      <strong>¡Ya puedes actualizar la App de alyshop (${escapeHtml(versionText)})! 🚀</strong>
+    </p>
+    <p style="margin:0 0 14px 0;">
+      ${escapeHtml(messageText)}
+    </p>
+
+    <div style="background-color:#FFFFFF;border:1px solid #EFE4F4;border-radius:12px;padding:14px 16px;margin-bottom:14px;font-size:12px;color:#4B5563;">
+      <p style="margin:0 0 6px 0;font-weight:800;color:#6D4BB8;">¿Cómo actualizar en 10 segundos?</p>
+      <ol style="margin:0;padding-left:18px;line-height:1.7;">
+        <li>Abre el botón <strong>Actualizar en Google Play</strong> desde tu celular Android (asegúrate de tener iniciada tu cuenta <strong>${escapeHtml(cleanEmail)}</strong> en Play Store).</li>
+        <li>Toca el botón verde <strong>Actualizar</strong>.</li>
+        <li>Abre la app una vez para activar tus notificaciones y sesión guardada.</li>
+      </ol>
+    </div>
+
+    <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin:10px 0;">
+      <tr>
+        <td style="padding-bottom:10px;">
+          <a href="${BETA_ANDROID_PLAY_URL}" style="display:block;text-align:center;background:linear-gradient(135deg,#6D4BB8,#F472A8);color:#FFFFFF;text-decoration:none;font-weight:800;font-size:13px;padding:13px 18px;border-radius:14px;">
+            📲 Actualizar App en Android (Google Play)
+          </a>
+        </td>
+      </tr>
+      <tr>
+        <td>
+          <a href="${BETA_WEB_TESTING_URL}" style="display:block;text-align:center;background-color:#FFFFFF;color:#6D4BB8;border:2px solid #6D4BB8;text-decoration:none;font-weight:800;font-size:13px;padding:11px 18px;border-radius:14px;">
+            🌐 Abrir enlace de Prueba Cerrada en Web
+          </a>
+        </td>
+      </tr>
+    </table>
+  </div>
+  <p style="margin:14px 0 0 0;font-size:11px;color:#7A7590;text-align:center;">
+    Si ya tienes la versión ${escapeHtml(versionText)} instalada o activaste las actualizaciones automáticas en Play Store, puedes omitir este mensaje. 💜
+  </p>`;
+
+  return sendEmailSafe({
+    to: cleanEmail,
+    replyTo: adminEmail,
+    subject: `📲 ¡Actualiza tu App de Alyshop (${versionText}) en Google Play!`,
+    html: renderEmailShell({
+      badge: `Actualización ${versionText}`,
+      title: `¡Hola, ${friendlyName}! Hay nueva versión disponible`,
+      intro:
+        "Como haces parte de nuestra prueba oficial en Google Play, ya puedes actualizar a la versión más reciente desde el mismo enlace de instalación.",
+      bodyHtml,
+      ctaLabel: "Ir a Google Play Store",
+      ctaUrl: BETA_ANDROID_PLAY_URL,
+    }),
+  });
+}

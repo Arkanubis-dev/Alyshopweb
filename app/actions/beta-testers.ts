@@ -4,7 +4,7 @@ import crypto from "crypto";
 import { z } from "zod";
 import { revalidatePath } from "next/cache";
 import { createAdminClient } from "@/lib/supabase/admin";
-import { sendBetaTesterSignupEmails } from "@/lib/email";
+import { sendBetaAppUpdateEmail, sendBetaTesterSignupEmails } from "@/lib/email";
 import { checkRateLimit, getRequestClientIp } from "@/lib/rate-limit";
 import { checkIsAdmin, requireAdmin } from "./auth";
 import { recordAdminAuditLog } from "@/lib/audit-log";
@@ -262,4 +262,183 @@ export async function deleteBetaTesterAction(
 
   revalidatePath("/admin/beta-testers");
   return { success: true };
+}
+
+export type BetaUpdateAudience =
+  | "downloaded_and_invited"
+  | "all_testers"
+  | "test_single";
+
+export async function sendBetaAppUpdateEmailsAction(input: {
+  audience: BetaUpdateAudience;
+  versionLabel?: string;
+  customMessage?: string;
+  testEmail?: string;
+}): Promise<{
+  success: boolean;
+  totalRecipients?: number;
+  sentCount?: number;
+  failedCount?: number;
+  error?: string;
+}> {
+  if (!(await checkIsAdmin())) {
+    return { success: false, error: "Acceso no autorizado." };
+  }
+
+  const versionLabel = input.versionLabel?.trim() || "v1.3.0";
+  const customMessage = input.customMessage?.trim() || undefined;
+
+  if (input.audience === "test_single") {
+    const cleanTest = input.testEmail?.trim().toLowerCase() || "";
+    if (!cleanTest || !cleanTest.includes("@") || !cleanTest.includes(".")) {
+      return {
+        success: false,
+        error: "Ingresa un correo válido para enviar la prueba.",
+      };
+    }
+
+    const ok = await sendBetaAppUpdateEmail({
+      name: "Admin Alyshop (Prueba)",
+      email: cleanTest,
+      versionLabel,
+      customMessage,
+    });
+
+    if (!ok) {
+      return {
+        success: false,
+        totalRecipients: 1,
+        sentCount: 0,
+        failedCount: 1,
+        error:
+          "No se pudo enviar el correo (verifica RESEND_API_KEY y tu dominio verificado en Resend).",
+      };
+    }
+
+    return {
+      success: true,
+      totalRecipients: 1,
+      sentCount: 1,
+      failedCount: 0,
+    };
+  }
+
+  const admin = createAdminClient();
+  if (!admin) {
+    return { success: false, error: "Supabase no configurado." };
+  }
+
+  const recipientsMap = new Map<string, string>();
+
+  const { data: testerRows, error: testersErr } = await admin
+    .from("beta_testers")
+    .select("name, email, status")
+    .limit(500);
+
+  if (testersErr) {
+    return { success: false, error: testersErr.message };
+  }
+
+  for (const row of testerRows || []) {
+    const email = String(row.email || "")
+      .trim()
+      .toLowerCase();
+    if (!email || !email.includes("@")) continue;
+
+    const status = String(row.status || "pendiente");
+    if (
+      input.audience === "downloaded_and_invited" &&
+      status !== "invitado" &&
+      status !== "activo"
+    ) {
+      continue;
+    }
+
+    const name = String(row.name || "").trim();
+    if (!recipientsMap.has(email)) {
+      recipientsMap.set(email, name || "Beta Tester");
+    }
+  }
+
+  // Incluir también correos de usuarios que ya abrieron sesión dentro de la app Android (push_tokens)
+  try {
+    const { data: tokenRows } = await admin
+      .from("push_tokens")
+      .select("email")
+      .not("email", "is", null)
+      .limit(500);
+
+    for (const row of tokenRows || []) {
+      const email = String(row.email || "")
+        .trim()
+        .toLowerCase();
+      if (!email || !email.includes("@")) continue;
+      if (!recipientsMap.has(email)) {
+        recipientsMap.set(email, "Cliente Alyshop");
+      }
+    }
+  } catch {
+    // Continuar con beta_testers si push_tokens aún no existe
+  }
+
+  const recipients = Array.from(recipientsMap.entries()).map(
+    ([email, name]) => ({ email, name })
+  );
+
+  if (recipients.length === 0) {
+    return {
+      success: false,
+      error:
+        input.audience === "downloaded_and_invited"
+          ? "No hay testers marcados como Invitado/Activo ni correos vinculados en la app. Puedes elegir 'Todos los inscritos' o marcar los testers como Invitado/Activo primero."
+          : "No hay correos registrados para enviar el aviso.",
+    };
+  }
+
+  let sentCount = 0;
+  let failedCount = 0;
+  const chunkSize = 5;
+
+  for (let i = 0; i < recipients.length; i += chunkSize) {
+    const chunk = recipients.slice(i, i + chunkSize);
+    const results = await Promise.all(
+      chunk.map((r) =>
+        sendBetaAppUpdateEmail({
+          name: r.name,
+          email: r.email,
+          versionLabel,
+          customMessage,
+        })
+      )
+    );
+    for (const ok of results) {
+      if (ok) sentCount += 1;
+      else failedCount += 1;
+    }
+  }
+
+  if (sentCount === 0) {
+    return {
+      success: false,
+      totalRecipients: recipients.length,
+      sentCount: 0,
+      failedCount,
+      error:
+        "No se pudo enviar ningún correo (verifica RESEND_API_KEY en Vercel).",
+    };
+  }
+
+  await recordAdminAuditLog({
+    action: `Aviso de actualización App (${versionLabel})`,
+    entity_type: "beta_tester",
+    details: `Audiencia: ${input.audience} • Enviados: ${sentCount}/${recipients.length}${failedCount ? ` • Fallidos: ${failedCount}` : ""}`,
+  });
+
+  revalidatePath("/admin/beta-testers");
+  return {
+    success: true,
+    totalRecipients: recipients.length,
+    sentCount,
+    failedCount,
+  };
 }
