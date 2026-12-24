@@ -26,17 +26,20 @@ function loadLocalEnv() {
 
 /**
  * Normaliza un nombre para emparejar de forma segura sin modificar el nombre guardado en BD:
- * - Decodifica entidades HTML básicas por si existen
- * - Reemplaza guiones largos (–, —) por guion normal (-)
- * - Elimina comas (coherente con limpiarTexto) y colapsa espacios/tabs múltiples
+ * - Decodifica entidades HTML básicas (&#8211;, &#8217;, &#38;, comillas)
+ * - Quita tildes/acentos para emparejar "Fotógrafa" con "Fotografa"
+ * - Unifica guiones (–, —, -), comas y espacios múltiples/tabs alrededor de guiones
  * - Aplica .trim().toLowerCase()
  */
 function normalizarNombre(nombre) {
   return String(nombre || '')
     .replace(/&#8211;/g, '-')
+    .replace(/&#8217;|&#039;|&rsquo;|&lsquo;/g, "'")
     .replace(/&#38;/g, '&')
     .replace(/&ldquo;|&rdquo;/g, '')
-    .replace(/[\u2013\u2014]/g, '-')
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .replace(/[\u2013\u2014-]+/g, ' ')
     .replace(/,/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
