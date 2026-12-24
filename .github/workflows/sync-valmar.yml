@@ -1,0 +1,44 @@
+name: Sincronizar stock diario desde Valmar
+
+on:
+  schedule:
+    # Todos los días a las 10:00 UTC (5:00 AM hora Colombia)
+    - cron: "0 10 * * *"
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: "Ejecutar solo en modo prueba (--dry-run) sin modificar Supabase"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  sync-valmar-stock:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Descargar código del repositorio
+        uses: actions/checkout@v6
+
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+
+      - name: Instalar dependencias del proyecto
+        run: npm ci
+
+      - name: Paso 1 - Descargar inventario de Valmar a CSV
+        run: node sync-valmar.js
+
+      - name: Paso 2 - Actualizar únicamente stock en Supabase
+        env:
+          NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL }}
+          SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY }}
+        run: |
+          if [ "${{ inputs.dry_run }}" = "true" ]; then
+            node scripts/update-stock-valmar.js --dry-run
+          else
+            node scripts/update-stock-valmar.js
+          fi

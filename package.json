@@ -6,7 +6,10 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "eslint"
+    "lint": "eslint",
+    "sync:valmar:csv": "node sync-valmar.js",
+    "sync:valmar:dry": "node scripts/update-stock-valmar.js --dry-run",
+    "sync:valmar": "node scripts/update-stock-valmar.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

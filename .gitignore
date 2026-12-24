@@ -51,3 +51,6 @@ android-app/private-signing/
 *.jks
 *.keystore
 *.p12
+
+# proveedor sync CSV temporal
+inventario_valmar.csv
